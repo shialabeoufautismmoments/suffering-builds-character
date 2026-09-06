@@ -10,6 +10,7 @@ import {
   commandOptions,
   createMeetings,
   csvSet,
+  dailyMatchSummaryMessages,
   discordId,
   discordTimestamp,
   effectiveReminderSettings,
@@ -126,7 +127,7 @@ function isMatchInteraction(interaction) {
 async function postDiscordMessage(channelId, content) {
   const token = env("DISCORD_BOT_TOKEN");
   const destination = discordId(channelId);
-  if (!destination) return { ok: false, error: "DISCORD_AUDIT_CHANNEL_ID is not configured." };
+  if (!destination) return { ok: false, error: "A Discord destination channel is not configured." };
   if (!token) return { ok: false, error: "DISCORD_BOT_TOKEN is not configured." };
   try {
     const response = await fetch(`https://discord.com/api/v10/channels/${destination}/messages`, {
@@ -137,11 +138,11 @@ async function postDiscordMessage(channelId, content) {
       },
       body: JSON.stringify({ content, allowed_mentions: { parse: [] } }),
     });
-    if (!response.ok) return { ok: false, error: `Discord rejected the audit message (${response.status}).` };
+    if (!response.ok) return { ok: false, error: `Discord rejected the message (${response.status}).` };
     return { ok: true };
   } catch (error) {
-    console.error("Discord audit message failed:", error?.message || error);
-    return { ok: false, error: "Discord could not be reached for the audit message." };
+    console.error("Discord message failed:", error?.message || error);
+    return { ok: false, error: "Discord could not be reached." };
   }
 }
 
@@ -427,6 +428,28 @@ async function handleReminders(interaction, store) {
   }));
 }
 
+async function handleDailySummary(interaction, store) {
+  const workspace = await readWorkspace(store);
+  if (!workspace) return unavailable("The coaching workspace has not been synced yet.");
+  const options = commandOptions(interaction.data?.options);
+  const channelId = discordId(options.channel || env("DISCORD_DAILY_SUMMARY_CHANNEL_ID") || interaction.channel_id);
+  if (!channelId) return unavailable("Choose a destination channel or configure DISCORD_DAILY_SUMMARY_CHANNEL_ID.");
+
+  const messages = dailyMatchSummaryMessages(workspace, new Date());
+  let posted = 0;
+  for (const content of messages) {
+    const result = await postDiscordMessage(channelId, content);
+    if (!result.ok) {
+      const progress = posted ? ` Posted ${posted} of ${messages.length} summary messages before the failure.` : "";
+      return unavailable(`${result.error}${progress}`);
+    }
+    posted += 1;
+  }
+  return json(messageResponse({
+    content: `✅ Posted the past-24-hour client match summary in <#${channelId}>. This manual report does not replace the next automatic daily post.`,
+  }));
+}
+
 export default async request => {
   if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
   const rawBody = await request.text();
@@ -480,6 +503,7 @@ export default async request => {
     if (interaction.data?.name === "match-log") return handleMatchLogCommand(interaction, store, staff);
     if (interaction.data?.name === "meeting") return handleMeeting(interaction, store);
     if (interaction.data?.name === "reminders") return handleReminders(interaction, store);
+    if (interaction.data?.name === "daily-summary") return handleDailySummary(interaction, store);
     return unavailable("Unknown command. Re-register the Discord commands and try again.");
   } catch (error) {
     console.error("Discord interaction failed:", error?.message || error);

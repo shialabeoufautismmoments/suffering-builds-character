@@ -862,6 +862,12 @@ and the client app:
 - `/reminders set offsets:24h,1h,15m code:<code>` gives one client a custom
   reminder schedule. `/reminders pause`, `/reminders resume`, and
   `/reminders status` manage or inspect that client's setting.
+- The `discord-daily-match-summary` scheduled function posts every active
+  client's number of newly logged games from the preceding 24 hours. It posts
+  once per local day at `DISCORD_DAILY_SUMMARY_HOUR` in `COACH_TIME_ZONE`.
+- `/daily-summary [channel]` lets staff post the same rolling 24-hour report
+  immediately. It uses the configured daily-summary channel unless a channel
+  is selected, and does not suppress the next automatic report.
 
 Client-code and map fields provide autocomplete while typing. Map suggestions
 come from the site's Overwatch catalog plus maps already present in Coach HQ.
@@ -897,7 +903,9 @@ accepted as command inputs but are never echoed by the bot's response.
 
    - the coaching server ID (`DISCORD_GUILD_ID`),
    - the default reminders channel ID (`DISCORD_REMINDER_CHANNEL_ID`),
-   - a private staff audit channel ID (`DISCORD_AUDIT_CHANNEL_ID`), and
+   - a private staff audit channel ID (`DISCORD_AUDIT_CHANNEL_ID`),
+   - the channel for the public daily match totals
+     (`DISCORD_DAILY_SUMMARY_CHANNEL_ID`), and
    - optionally comma-separated coach role/user IDs
      (`DISCORD_STAFF_ROLE_IDS`, `DISCORD_STAFF_USER_IDS`).
 
@@ -911,17 +919,21 @@ accepted as command inputs but are never echoed by the bot's response.
    DISCORD_GUILD_ID=<server ID>
    DISCORD_REMINDER_CHANNEL_ID=<channel ID>
    DISCORD_AUDIT_CHANNEL_ID=<private staff channel ID>
+   DISCORD_DAILY_SUMMARY_CHANNEL_ID=<daily summary channel ID>
    DISCORD_STAFF_ROLE_IDS=<optional comma-separated role IDs>
    DISCORD_STAFF_USER_IDS=<optional comma-separated user IDs>
    COACH_TIME_ZONE=America/Winnipeg
    DISCORD_REMINDER_OFFSETS_MINUTES=1440,60
    DISCORD_REMINDER_GRACE_MINUTES=10
+   DISCORD_DAILY_SUMMARY_HOUR=9
    DISCORD_REMINDER_ADMIN_SECRET=<a new long random value>
    ```
 
    `DISCORD_APPLICATION_ID` and `DISCORD_PUBLIC_KEY` are public identifiers.
    `DISCORD_BOT_TOKEN` and `DISCORD_REMINDER_ADMIN_SECRET` are secrets. The
    default reminder offsets send at 24 hours and 1 hour before each meeting.
+   The daily summary hour uses a 24-hour clock and defaults to 9 AM in
+   `COACH_TIME_ZONE`.
    Generate the admin secret locally with:
 
    ```powershell
@@ -972,10 +984,18 @@ accepted as command inputs but are never echoed by the bot's response.
    match appears in Coach HQ and the change appears in the private audit
    channel. Then set a test client's reminders with `/reminders set`, schedule
    a meeting far enough in the future to hit an offset, and check **Netlify →
-   Functions** for the `discord-session-reminders` scheduled function. It runs every five minutes
-   on published deploys. For a quick test, temporarily use
+   Functions** for the `discord-session-reminders` scheduled function. It runs
+   every five minutes on published deploys. For a quick test, temporarily use
    `DISCORD_REMINDER_OFFSETS_MINUTES=5` and schedule a meeting 6-10 minutes out,
    then restore `1440,60` after confirming delivery.
+
+9. **Test the daily summary.** After deploying, open **Netlify → Functions →
+   discord-daily-match-summary** and select **Run now** at or after the
+   configured local summary hour. The bot should post one row per active client,
+   including clients with zero matches, and will not post a second copy that day.
+   You can also run `/daily-summary` in Discord at any time; use its optional
+   `channel` field to send the report somewhere other than the configured
+   daily-summary channel.
 
 Discord's HTTP interaction protocol requires signature verification and an
 initial response within three seconds; the function performs a strong workspace

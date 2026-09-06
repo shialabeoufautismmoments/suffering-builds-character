@@ -161,6 +161,23 @@ export const DISCORD_COMMANDS = [
       },
     ],
   },
+  {
+    name: "daily-summary",
+    description: "Post the past 24 hours of client match activity now",
+    type: 1,
+    contexts: [0],
+    integration_types: [0],
+    default_member_permissions: String(MANAGE_GUILD),
+    options: [
+      {
+        type: 7,
+        name: "channel",
+        description: "Destination channel (defaults to the configured daily-summary channel)",
+        required: false,
+        channel_types: [0, 5, 10, 11, 12],
+      },
+    ],
+  },
 ];
 
 export const clean = (value, max = 1800) => String(value ?? "").trim().slice(0, max);
@@ -625,7 +642,7 @@ export function buildDiscordMatch({ id, clientId, date, map, result, type, role,
   };
 }
 
-function escapeDiscordMarkdown(value) {
+export function escapeDiscordMarkdown(value) {
   return clean(value, 1000).replace(/([\\`*_{}\[\]()#+\-.!|>~])/g, "\\$1");
 }
 
@@ -639,6 +656,51 @@ export function auditMessage({ action, actorId, clientName, details = [], at = n
     `When: ${discordTimestamp(at)}`,
   ].filter(Boolean);
   return clean(rows.join("\n"), 1900);
+}
+
+export function recentClientMatchCounts(workspace, now = new Date(), hours = 24) {
+  const end = new Date(now).getTime();
+  const windowMs = Math.max(1, Number(hours) || 24) * 60 * 60 * 1000;
+  const start = end - windowMs;
+  const activeClients = (workspace?.clients || [])
+    .filter(client => client?.id && !client.archivedAt)
+    .sort((left, right) => clean(left.name, 100).localeCompare(clean(right.name, 100), undefined, { sensitivity: "base" }));
+  const counts = new Map(activeClients.map(client => [client.id, 0]));
+  for (const match of workspace?.matches || []) {
+    if (!counts.has(match?.clientId)) continue;
+    const loggedAt = new Date(match.createdAt).getTime();
+    if (!Number.isFinite(loggedAt) || loggedAt <= start || loggedAt > end) continue;
+    counts.set(match.clientId, counts.get(match.clientId) + 1);
+  }
+  return activeClients.map(client => ({ client, count: counts.get(client.id) || 0 }));
+}
+
+export function dailyMatchSummaryMessages(workspace, now = new Date(), maxLength = 1900) {
+  const rows = recentClientMatchCounts(workspace, now);
+  const heading = `📊 **Daily client match activity**\nGames logged in the past 24 hours through ${discordTimestamp(now)}:`;
+  const lines = rows.length
+    ? rows.map(({ client, count }) => `• **${escapeDiscordMarkdown(clean(client.name, 100) || "Unnamed client")}** — **${count}** game${count === 1 ? "" : "s"}`)
+    : ["• No active clients found."];
+  const total = rows.reduce((sum, row) => sum + row.count, 0);
+  const footer = `**Total: ${total} game${total === 1 ? "" : "s"}**`;
+  const messages = [];
+  let current = heading;
+  for (const line of lines) {
+    if (`${current}\n${line}`.length > maxLength) {
+      messages.push(current);
+      current = `📊 **Daily client match activity — continued**\n${line}`;
+    } else {
+      current += `\n${line}`;
+    }
+  }
+  if (`${current}\n${footer}`.length > maxLength) {
+    messages.push(current);
+    current = footer;
+  } else {
+    current += `\n${footer}`;
+  }
+  messages.push(current);
+  return messages;
 }
 
 export function createMeetings({ clientId, date, time, timeZone, notes = "", repeatWeeks = 1, channelId, userId, createdBy }) {

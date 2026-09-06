@@ -9,6 +9,7 @@ import {
   buildDiscordMatch,
   clientMapStats,
   createMeetings,
+  dailyMatchSummaryMessages,
   effectiveReminderSettings,
   findClientByDiscordId,
   formatReminderOffsets,
@@ -17,11 +18,13 @@ import {
   messageResponse,
   modalValues,
   parseReminderOffsets,
+  recentClientMatchCounts,
   statsEmbed,
   verifyDiscordRequest,
   zonedTimeToUtc,
 } from "../netlify/lib/discord-bot.mjs";
 import discordInteractions, { resolveMatchClient } from "../netlify/functions/discord-interactions.mjs";
+import { dailySummaryTiming } from "../netlify/functions/discord-daily-match-summary.mjs";
 import { dueReminders, reminderContent } from "../netlify/functions/discord-session-reminders.mjs";
 
 const CLIENT_CODE = "SBC-TEST-01";
@@ -45,7 +48,7 @@ function workspace() {
 }
 
 test("Discord command definitions expose the requested workflows", () => {
-  assert.deepEqual(DISCORD_COMMANDS.map(command => command.name), ["client-stats", "meeting", "match-log", "reminders"]);
+  assert.deepEqual(DISCORD_COMMANDS.map(command => command.name), ["client-stats", "meeting", "match-log", "reminders", "daily-summary"]);
   assert.ok(DISCORD_COMMANDS.filter(command => command.name !== "match-log").every(command => command.default_member_permissions === "32"));
   assert.equal(DISCORD_COMMANDS.find(command => command.name === "match-log").default_member_permissions, undefined);
   assert.ok(DISCORD_COMMANDS.every(command => command.contexts.length === 1 && command.contexts[0] === 0));
@@ -55,6 +58,7 @@ test("Discord command definitions expose the requested workflows", () => {
   assert.equal(statsOptions.find(option => option.name === "map").autocomplete, true);
   assert.equal(statsOptions.find(option => option.name === "client").type, 6);
   assert.equal(DISCORD_COMMANDS.find(command => command.name === "match-log").options.find(option => option.name === "map").autocomplete, true);
+  assert.equal(DISCORD_COMMANDS.find(command => command.name === "daily-summary").options[0].type, 7);
 });
 
 test("clients can log only to their own Discord-linked profile while staff can select any client", () => {
@@ -238,6 +242,40 @@ test("audit messages identify the submitter without exposing client codes", () =
   assert.match(content, new RegExp(`<@${USER_ID}>`));
   assert.match(content, /Player One/);
   assert.equal(content.includes(CLIENT_CODE), false);
+});
+
+test("daily match summaries count the preceding 24 hours and include zero-game active clients", () => {
+  const data = workspace();
+  data.clients.push(
+    { id: "client-2", name: "Player Two", clientCode: "SBC-TEST-02" },
+    { id: "client-3", name: "Archived Player", clientCode: "SBC-TEST-03", archivedAt: "2026-09-01T00:00:00.000Z" },
+  );
+  const now = new Date("2026-09-06T14:00:00.000Z");
+  data.matches.push(
+    { id: "recent-1", clientId: CLIENT_ID, createdAt: "2026-09-06T13:00:00.000Z" },
+    { id: "recent-2", clientId: CLIENT_ID, createdAt: "2026-09-05T15:00:00.000Z" },
+    { id: "old", clientId: CLIENT_ID, createdAt: "2026-09-05T13:59:59.000Z" },
+    { id: "archived", clientId: "client-3", createdAt: "2026-09-06T13:00:00.000Z" },
+  );
+  const counts = recentClientMatchCounts(data, now);
+  assert.deepEqual(counts.map(({ client, count }) => [client.name, count]), [
+    ["Player One", 2],
+    ["Player Two", 0],
+  ]);
+  const messages = dailyMatchSummaryMessages(data, now);
+  assert.equal(messages.length, 1);
+  assert.match(messages[0], /Player One.*\*\*2\*\* games/);
+  assert.match(messages[0], /Player Two.*\*\*0\*\* games/);
+  assert.match(messages[0], /Total: 2 games/);
+});
+
+test("daily summary timing follows the configured coaching timezone", () => {
+  assert.equal(dailySummaryTiming(new Date("2026-09-06T13:00:00.000Z"), "America/Winnipeg", 9).due, false);
+  assert.deepEqual(
+    dailySummaryTiming(new Date("2026-09-06T14:00:00.000Z"), "America/Winnipeg", 9),
+    { localDate: "2026-09-06", localHour: 9, targetHour: 9, timeZone: "America/Winnipeg", due: true },
+  );
+  assert.equal(dailySummaryTiming(new Date("2026-09-06T14:00:00.000Z"), "America/Winnipeg", "").targetHour, 9);
 });
 
 test("reminders become due once per configured offset and use the session channel user", () => {
