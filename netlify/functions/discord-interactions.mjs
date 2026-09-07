@@ -4,6 +4,7 @@ import {
   auditMessage,
   autocompleteChoices,
   autocompleteResponse,
+  buildDiscordFeedback,
   buildDiscordMatch,
   clean,
   clientMapStats,
@@ -14,6 +15,7 @@ import {
   discordId,
   discordTimestamp,
   effectiveReminderSettings,
+  feedbackModal,
   findClientByCode,
   findClientByDiscordId,
   formatReminderOffsets,
@@ -28,6 +30,8 @@ import {
   validDate,
   validTimeZone,
   verifyDiscordRequest,
+  weeklyClientActivity,
+  weeklyLeaderboardMessages,
   zonedTimeToUtc,
 } from "../lib/discord-bot.mjs";
 
@@ -35,6 +39,8 @@ const WORKSPACE_STORE = "coachsbc-workspace";
 const WORKSPACE_KEY = "shared/team-workspace-v2";
 const PENDING_MATCH_PREFIX = "discord/pending-match/";
 const APPLICATION_PUBLIC_KEY = "f4a732ae0b047c1d622b70e603ee13a63320855cc71a5203edb36c60f4fe51dc";
+const CLIENT_MATCH_EDIT_WINDOW_MS = 24 * 60 * 60 * 1000;
+const PUBLIC_COMMANDS = new Set(["match-log", "me", "match-edit", "match-undo", "leaderboard", "feedback"]);
 
 const json = (body, status = 200) => Response.json(body, {
   status,
@@ -84,6 +90,28 @@ function formatMeetingList(items) {
   return `${lines.join("\n")}${remaining > 0 ? `\n…and ${remaining} more.` : ""}`;
 }
 
+function workspaceTimeZone(workspace) {
+  const selected = env("COACH_TIME_ZONE") || clean(workspace?.settings?.timeZone, 80) || DEFAULT_TIME_ZONE;
+  return validTimeZone(selected) ? selected : DEFAULT_TIME_ZONE;
+}
+
+function formatRecentMatches(workspace, client, limit = 5) {
+  const matches = (workspace.matches || [])
+    .filter(match => match.clientId === client.id)
+    .sort((left, right) => String(right.createdAt || right.date || "").localeCompare(String(left.createdAt || left.date || "")))
+    .slice(0, Math.max(1, Math.min(10, Number(limit) || 5)));
+  if (!matches.length) return `**${clean(client.name, 100)}** has no logged matches.`;
+  const heading = `🎮 **Recent matches for ${clean(client.name, 100)}**`;
+  const lines = [];
+  for (const match of matches) {
+    const heroes = (match.heroes || []).slice(0, 4).join(", ");
+    const line = `• **${clean(match.date, 10) || "No date"}** — ${clean(match.result, 20) || "Unknown"} on **${clean(match.map, 80) || "Unknown map"}**${heroes ? ` · ${clean(heroes, 180)}` : ""}\n  Match: \`${clean(match.id, 100)}\``;
+    if (`${heading}\n${[...lines, line].join("\n")}`.length > 1900) break;
+    lines.push(line);
+  }
+  return `${heading}\n${lines.join("\n")}`;
+}
+
 function resolveClient(workspace, { code, userId } = {}) {
   const normalizedCode = clean(code, 80);
   const normalizedUserId = discordId(userId);
@@ -119,9 +147,32 @@ export function resolveMatchClient(workspace, { actorId, code, userId, staff = f
   return { client: coachHqClient };
 }
 
-function isMatchInteraction(interaction) {
-  if (interaction?.data?.name === "match-log") return true;
-  return interaction?.type === 5 && clean(interaction.data?.custom_id, 100).startsWith("match-log:");
+function isPublicInteraction(interaction) {
+  if (PUBLIC_COMMANDS.has(interaction?.data?.name)) return true;
+  if (interaction?.type !== 5) return false;
+  const customId = clean(interaction.data?.custom_id, 100);
+  return customId.startsWith("match-log:") || customId === "client-feedback";
+}
+
+function resolveSelfClient(workspace, interaction) {
+  const client = findClientByDiscordId(workspace, interactionUserId(interaction));
+  return client
+    ? { client }
+    : { error: "Your Discord account is not linked to a Coach HQ client profile. Ask a coach to add your numeric Discord User ID." };
+}
+
+export function resolveEditableMatch(workspace, interaction, matchId, staff, now = Date.now()) {
+  const match = (workspace.matches || []).find(item => item.id === clean(matchId, 100));
+  if (!match) return { error: "That match was not found. Choose one from autocomplete." };
+  if (staff) return { match, client: (workspace.clients || []).find(client => client.id === match.clientId) };
+  const own = resolveSelfClient(workspace, interaction);
+  if (own.error) return own;
+  if (match.clientId !== own.client.id) return { error: "Clients can only change matches on their own linked profile." };
+  const createdAt = new Date(match.createdAt).getTime();
+  if (!Number.isFinite(createdAt) || now - createdAt > CLIENT_MATCH_EDIT_WINDOW_MS) {
+    return { error: "Clients can edit or undo only matches logged in the past 24 hours. Ask a coach to change an older match." };
+  }
+  return { match, client: own.client };
 }
 
 async function postDiscordMessage(channelId, content) {
@@ -260,6 +311,207 @@ async function handleMatchLogModal(interaction, store) {
   });
   return json(messageResponse({
     content: `✅ Logged a **${match.result}** on **${match.map}** for **${clean(client.name, 100)}**${match.role ? ` (${match.role})` : ""}.${auditWarning(audit)}`,
+  }));
+}
+
+async function handleMatchEdit(interaction, store, staff) {
+  const options = commandOptions(interaction.data?.options);
+  const editableFields = ["map", "result", "role", "heroes", "replay-code", "notes"];
+  const provided = editableFields.filter(field => Object.hasOwn(options, field));
+  if (!provided.length) return unavailable("Provide at least one corrected field.");
+
+  const outcome = await mutateWorkspace(store, workspace => {
+    const resolved = resolveEditableMatch(workspace, interaction, options.match, staff);
+    if (resolved.error) return { skipWrite: true, error: resolved.error };
+    const { match, client } = resolved;
+    const loggedDate = validDate(match.date)
+      ? match.date
+      : (Number.isFinite(new Date(match.createdAt).getTime()) ? new Date(match.createdAt).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10));
+    const normalized = buildDiscordMatch({
+      id: match.id,
+      clientId: match.clientId,
+      date: loggedDate,
+      map: Object.hasOwn(options, "map") ? options.map : match.map,
+      result: Object.hasOwn(options, "result") ? options.result : match.result,
+      type: match.type,
+      role: Object.hasOwn(options, "role") ? options.role : match.role,
+      heroes: Object.hasOwn(options, "heroes") ? options.heroes : (match.heroes || []).join(","),
+      replayCode: Object.hasOwn(options, "replay-code") ? options["replay-code"] : match.replayCode,
+      notes: Object.hasOwn(options, "notes") ? options.notes : match.notes,
+      createdBy: match.createdByDiscordId || interactionUserId(interaction),
+    });
+    if (!normalized) return { skipWrite: true, error: "The corrected match data is invalid." };
+    const before = { map: match.map, result: match.result };
+    for (const field of provided) {
+      if (field === "replay-code") match.replayCode = normalized.replayCode;
+      else if (field === "map") Object.assign(match, { map: normalized.map, mode: normalized.mode });
+      else match[field] = normalized[field];
+    }
+    match.updatedAt = new Date().toISOString();
+    match.editedByDiscordId = interactionUserId(interaction);
+    return { match, client, provided, before };
+  });
+  if (outcome.result?.error) return unavailable(outcome.result.error);
+  const { match, client, provided: changedFields, before } = outcome.result;
+  const audit = await postAudit(interaction, {
+    action: "Match edited",
+    clientName: client?.name,
+    details: [
+      `Fields: ${changedFields.join(", ")}`,
+      before.map !== match.map ? `Map: ${before.map || "—"} → ${match.map}` : "",
+      before.result !== match.result ? `Result: ${before.result || "—"} → ${match.result}` : "",
+      `Match ID: ${match.id}`,
+    ],
+  });
+  return json(messageResponse({
+    content: `✅ Updated **${clean(client?.name, 100) || "client"}**’s match on **${match.map}** (${match.result}).${auditWarning(audit)}`,
+  }));
+}
+
+async function handleMatchUndo(interaction, store, staff) {
+  const options = commandOptions(interaction.data?.options);
+  if (options.confirm !== true) return unavailable("Set confirm to True to remove the match.");
+  const outcome = await mutateWorkspace(store, workspace => {
+    const resolved = resolveEditableMatch(workspace, interaction, options.match, staff);
+    if (resolved.error) return { skipWrite: true, error: resolved.error };
+    const index = workspace.matches.findIndex(match => match.id === resolved.match.id);
+    if (index < 0) return { skipWrite: true, error: "That match was not found." };
+    const [removed] = workspace.matches.splice(index, 1);
+    workspace.discordMatchUndoLog ||= [];
+    workspace.discordMatchUndoLog.push({
+      id: `undo-${interaction.id}`,
+      match: removed,
+      removedAt: new Date().toISOString(),
+      removedByDiscordId: interactionUserId(interaction),
+    });
+    workspace.discordMatchUndoLog = workspace.discordMatchUndoLog.slice(-100);
+    return { match: removed, client: resolved.client };
+  });
+  if (outcome.result?.error) return unavailable(outcome.result.error);
+  const { match, client } = outcome.result;
+  const audit = await postAudit(interaction, {
+    action: "Match removed",
+    clientName: client?.name,
+    details: [`${match.date || "No date"} • ${match.map || "Unknown map"} • ${match.result || "Unknown result"}`, `Match ID: ${match.id}`],
+  });
+  return json(messageResponse({
+    content: `✅ Removed the accidental **${clean(match.result, 20)}** on **${clean(match.map, 80)}** for **${clean(client?.name, 100) || "client"}**.${auditWarning(audit)}`,
+  }));
+}
+
+async function handleMe(interaction, store) {
+  const workspace = await readWorkspace(store);
+  if (!workspace) return unavailable("The coaching workspace has not been synced yet.");
+  const resolved = resolveSelfClient(workspace, interaction);
+  if (resolved.error) return unavailable(resolved.error);
+  const client = resolved.client;
+  const subcommand = interaction.data?.options?.[0];
+  const options = commandOptions(subcommand?.options);
+  if (subcommand?.name === "stats") return json(messageResponse({ embeds: [statsEmbed(clientMapStats(workspace, client, options.map))] }));
+  if (subcommand?.name === "schedule") return json(messageResponse({ content: formatMeetingList(upcomingMeetings(workspace, client)) }));
+  if (subcommand?.name === "reminders") {
+    const settings = effectiveReminderSettings(client, defaultReminderOffsets());
+    return json(messageResponse({ content: `🔔 Your reminders are **${settings.paused ? "paused" : "active"}** at **${formatReminderOffsets(settings.offsets)}** before each meeting.` }));
+  }
+  if (subcommand?.name === "recent-matches") return json(messageResponse({ content: formatRecentMatches(workspace, client, options.limit) }));
+  if (subcommand?.name === "goals") {
+    const activity = weeklyClientActivity(workspace, new Date(), workspaceTimeZone(workspace)).find(row => row.client.id === client.id);
+    if (!activity?.target) return json(messageResponse({ content: `🎯 **${clean(client.name, 100)}** does not have a weekly match goal yet.` }));
+    return json(messageResponse({
+      content: `🎯 **Weekly match goal**\nProgress: **${activity.games}/${activity.target} games (${activity.goalPercent}%)**\nWeek started: **${activity.window.startDate}**`,
+    }));
+  }
+  return unavailable("Unknown /me subcommand.");
+}
+
+async function handleGoals(interaction, store) {
+  const subcommand = interaction.data?.options?.[0];
+  const options = commandOptions(subcommand?.options);
+  if (!["set", "clear"].includes(subcommand?.name)) return unavailable("Unknown goals subcommand.");
+  const target = Number(options["weekly-games"]);
+  if (subcommand.name === "set" && (!Number.isInteger(target) || target < 1 || target > 500)) {
+    return unavailable("Weekly games must be a whole number from 1 to 500.");
+  }
+  const outcome = await mutateWorkspace(store, workspace => {
+    const resolved = resolveClient(workspace, { code: options.code, userId: options.client });
+    if (resolved.error) return { skipWrite: true, error: resolved.error };
+    const client = resolved.client;
+    const now = new Date().toISOString();
+    client.discordGoals = {
+      ...(client.discordGoals || {}),
+      weeklyMatches: subcommand.name === "set" ? target : 0,
+      updatedAt: now,
+      updatedByDiscordId: interactionUserId(interaction),
+    };
+    client.updatedAt = now;
+    return { client, target: client.discordGoals.weeklyMatches };
+  });
+  if (outcome.result?.error) return unavailable(outcome.result.error);
+  const { client } = outcome.result;
+  const audit = await postAudit(interaction, {
+    action: subcommand.name === "set" ? "Weekly match goal set" : "Weekly match goal cleared",
+    clientName: client.name,
+    details: [subcommand.name === "set" ? `Target: ${target} games per week` : "Weekly target removed"],
+  });
+  return json(messageResponse({
+    content: subcommand.name === "set"
+      ? `✅ Set **${clean(client.name, 100)}**’s weekly goal to **${target} games**.${auditWarning(audit)}`
+      : `✅ Cleared **${clean(client.name, 100)}**’s weekly match goal.${auditWarning(audit)}`,
+  }));
+}
+
+async function handleLeaderboard(interaction, store) {
+  const workspace = await readWorkspace(store);
+  if (!workspace) return unavailable("The coaching workspace has not been synced yet.");
+  const messages = weeklyLeaderboardMessages(workspace, new Date(), workspaceTimeZone(workspace));
+  if (messages.length === 1) return json(messageResponse({ content: messages[0] }));
+  let posted = 0;
+  for (const content of messages) {
+    const result = await postDiscordMessage(interaction.channel_id, content);
+    if (!result.ok) return unavailable(`${result.error} Posted ${posted} of ${messages.length} leaderboard messages.`);
+    posted += 1;
+  }
+  return json(messageResponse({ content: `✅ Posted the weekly leaderboard in <#${interaction.channel_id}>.` }));
+}
+
+async function handleFeedbackCommand(interaction, store) {
+  const workspace = await readWorkspace(store);
+  if (!workspace) return unavailable("The coaching workspace has not been synced yet.");
+  const resolved = resolveSelfClient(workspace, interaction);
+  return resolved.error ? unavailable(resolved.error) : json(feedbackModal());
+}
+
+async function handleFeedbackModal(interaction, store) {
+  const values = modalValues(interaction.data?.components);
+  const outcome = await mutateWorkspace(store, workspace => {
+    const resolved = resolveSelfClient(workspace, interaction);
+    if (resolved.error) return { skipWrite: true, error: resolved.error };
+    const feedback = buildDiscordFeedback({
+      id: `discord-feedback-${interaction.id}`,
+      clientId: resolved.client.id,
+      category: values.category,
+      rating: values.rating,
+      message: values.message,
+      followUp: values.follow_up,
+      context: values.context,
+      submittedBy: interactionUserId(interaction),
+    });
+    if (!feedback) return { skipWrite: true, error: "The feedback form contained invalid data." };
+    workspace.feedback ||= [];
+    if (workspace.feedback.some(item => item.id === feedback.id)) return { skipWrite: true, duplicate: true, client: resolved.client };
+    workspace.feedback.push(feedback);
+    return { client: resolved.client, feedback };
+  });
+  if (outcome.result?.error) return unavailable(outcome.result.error);
+  if (outcome.result?.duplicate) return json(messageResponse({ content: "✅ Your feedback was already submitted." }));
+  const { client, feedback } = outcome.result;
+  const audit = await postAudit(interaction, {
+    action: "Client feedback submitted",
+    clientName: client.name,
+    details: [`Category: ${feedback.category}`, feedback.rating ? `Rating: ${feedback.rating}/5` : "No rating", `Follow-up requested: ${feedback.issue ? "yes" : "no"}`],
+  });
+  return json(messageResponse({
+    content: `✅ Thanks, **${clean(client.name, 100)}**. Your private feedback was saved for the coaching team.${auditWarning(audit)}`,
   }));
 }
 
@@ -435,7 +687,7 @@ async function handleDailySummary(interaction, store) {
   const channelId = discordId(options.channel || env("DISCORD_DAILY_SUMMARY_CHANNEL_ID") || interaction.channel_id);
   if (!channelId) return unavailable("Choose a destination channel or configure DISCORD_DAILY_SUMMARY_CHANNEL_ID.");
 
-  const messages = dailyMatchSummaryMessages(workspace, new Date());
+  const messages = dailyMatchSummaryMessages(workspace, new Date(), 1900, env("COACH_TIME_ZONE") || DEFAULT_TIME_ZONE);
   let posted = 0;
   for (const content of messages) {
     const result = await postDiscordMessage(channelId, content);
@@ -476,23 +728,31 @@ export default async request => {
     userIds: csvSet(env("DISCORD_STAFF_USER_IDS")),
   });
   const guildMember = interaction.guild_id === guildId && !!interactionUserId(interaction);
-  const matchAccess = guildMember && isMatchInteraction(interaction);
-  if (interaction.type === 4 && !staff && !matchAccess) return json(autocompleteResponse([]));
+  const publicAccess = guildMember && isPublicInteraction(interaction);
+  if (interaction.type === 4 && !staff && !publicAccess) return json(autocompleteResponse([]));
   if (!guildId) return unavailable("DISCORD_GUILD_ID is not configured on Netlify.");
-  if (!staff && !matchAccess) return unavailable("This command is limited to configured coaching staff.");
+  if (!staff && !publicAccess) return unavailable("This command is limited to configured coaching staff.");
 
   try {
     const store = workspaceStore();
     if (interaction.type === 4) {
       const workspace = await readWorkspace(store);
       if (!workspace) return json(autocompleteResponse([]));
-      const visibleWorkspace = !staff && matchAccess
-        ? { ...workspace, clients: [findClientByDiscordId(workspace, interactionUserId(interaction))].filter(Boolean) }
-        : workspace;
+      const ownClient = !staff && publicAccess ? findClientByDiscordId(workspace, interactionUserId(interaction)) : null;
+      const ownMatches = ownClient ? (workspace.matches || []).filter(match => match.clientId === ownClient.id) : [];
+      const visibleMatches = ["match-edit", "match-undo"].includes(interaction.data?.name)
+        ? ownMatches.filter(match => Date.now() - new Date(match.createdAt).getTime() <= CLIENT_MATCH_EDIT_WINDOW_MS)
+        : ownMatches;
+      const visibleWorkspace = !staff && publicAccess ? {
+        ...workspace,
+        clients: [ownClient].filter(Boolean),
+        matches: visibleMatches,
+      } : workspace;
       return json(autocompleteResponse(autocompleteChoices(visibleWorkspace, interaction)));
     }
     if (interaction.type === 5) {
       if (clean(interaction.data?.custom_id, 100).startsWith("match-log:")) return handleMatchLogModal(interaction, store);
+      if (clean(interaction.data?.custom_id, 100) === "client-feedback") return handleFeedbackModal(interaction, store);
       return unavailable("Unknown form submission.");
     }
     if (interaction.data?.name === "client-stats") {
@@ -501,8 +761,14 @@ export default async request => {
       return handleClientStats(interaction, workspace);
     }
     if (interaction.data?.name === "match-log") return handleMatchLogCommand(interaction, store, staff);
+    if (interaction.data?.name === "match-edit") return handleMatchEdit(interaction, store, staff);
+    if (interaction.data?.name === "match-undo") return handleMatchUndo(interaction, store, staff);
+    if (interaction.data?.name === "me") return handleMe(interaction, store);
     if (interaction.data?.name === "meeting") return handleMeeting(interaction, store);
     if (interaction.data?.name === "reminders") return handleReminders(interaction, store);
+    if (interaction.data?.name === "goals") return handleGoals(interaction, store);
+    if (interaction.data?.name === "leaderboard") return handleLeaderboard(interaction, store);
+    if (interaction.data?.name === "feedback") return handleFeedbackCommand(interaction, store);
     if (interaction.data?.name === "daily-summary") return handleDailySummary(interaction, store);
     return unavailable("Unknown command. Re-register the Discord commands and try again.");
   } catch (error) {

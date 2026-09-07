@@ -191,12 +191,14 @@ Data.replaceDatabaseString = function (raw) {
 };
 Data.replaceDatabase = function (data) {
   const defaults = {
-    clients: [], scenarios: {}, playlists: [], vods: [], matches: [], sessions: [], feedback: [], teams: [], referrals: [],
+    clients: [], scenarios: {}, playlists: [], vods: [], matches: [], discordMatchUndoLog: [], sessions: [], feedback: [], teams: [], referrals: [],
     playbook: {}, leads: [], benchmarks: [], scheduled: [], reminders: [], packageTemplates: [], coaches: [], cloud: { revision: 0, updatedAt: null }, settings: {},
     activeClientId: null,
   };
   Object.keys(DB).forEach(k => { delete DB[k]; });
   Object.assign(DB, defaults, data);
+  const removedMatchIds = new Set(DB.discordMatchUndoLog.map(entry => entry.match && entry.match.id).filter(Boolean));
+  DB.matches = DB.matches.filter(match => !removedMatchIds.has(match.id));
   DB.packageTemplates ||= [];
   DB.clients.forEach(c => {
     c.goals ||= []; c.developmentPlans ||= []; c.packages ||= [];

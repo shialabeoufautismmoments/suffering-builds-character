@@ -6,13 +6,17 @@ import {
   DISCORD_COMMANDS,
   auditMessage,
   autocompleteChoices,
+  buildDiscordFeedback,
   buildDiscordMatch,
   clientMapStats,
   createMeetings,
   dailyMatchSummaryMessages,
   effectiveReminderSettings,
+  feedbackModal,
   findClientByDiscordId,
   formatReminderOffsets,
+  inactiveClients,
+  inactivityAlertMessages,
   isAuthorizedStaff,
   matchLogModal,
   messageResponse,
@@ -21,9 +25,12 @@ import {
   recentClientMatchCounts,
   statsEmbed,
   verifyDiscordRequest,
+  weeklyClientActivity,
+  weeklyLeaderboardMessages,
   zonedTimeToUtc,
 } from "../netlify/lib/discord-bot.mjs";
-import discordInteractions, { resolveMatchClient } from "../netlify/functions/discord-interactions.mjs";
+import discordInteractions, { resolveEditableMatch, resolveMatchClient } from "../netlify/functions/discord-interactions.mjs";
+import { inactivityCheckTiming } from "../netlify/functions/discord-client-inactivity-alerts.mjs";
 import { dailySummaryTiming } from "../netlify/functions/discord-daily-match-summary.mjs";
 import { dueReminders, reminderContent } from "../netlify/functions/discord-session-reminders.mjs";
 
@@ -48,9 +55,12 @@ function workspace() {
 }
 
 test("Discord command definitions expose the requested workflows", () => {
-  assert.deepEqual(DISCORD_COMMANDS.map(command => command.name), ["client-stats", "meeting", "match-log", "reminders", "daily-summary"]);
-  assert.ok(DISCORD_COMMANDS.filter(command => command.name !== "match-log").every(command => command.default_member_permissions === "32"));
-  assert.equal(DISCORD_COMMANDS.find(command => command.name === "match-log").default_member_permissions, undefined);
+  assert.deepEqual(DISCORD_COMMANDS.map(command => command.name), [
+    "client-stats", "meeting", "match-log", "reminders", "daily-summary", "me", "match-edit", "match-undo", "goals", "leaderboard", "feedback",
+  ]);
+  const publicCommands = new Set(["match-log", "me", "match-edit", "match-undo", "leaderboard", "feedback"]);
+  assert.ok(DISCORD_COMMANDS.filter(command => !publicCommands.has(command.name)).every(command => command.default_member_permissions === "32"));
+  assert.ok(DISCORD_COMMANDS.filter(command => publicCommands.has(command.name)).every(command => command.default_member_permissions === undefined));
   assert.ok(DISCORD_COMMANDS.every(command => command.contexts.length === 1 && command.contexts[0] === 0));
   const statsOptions = DISCORD_COMMANDS.find(command => command.name === "client-stats").options;
   assert.equal(statsOptions.find(option => option.name === "code").required, false);
@@ -59,6 +69,7 @@ test("Discord command definitions expose the requested workflows", () => {
   assert.equal(statsOptions.find(option => option.name === "client").type, 6);
   assert.equal(DISCORD_COMMANDS.find(command => command.name === "match-log").options.find(option => option.name === "map").autocomplete, true);
   assert.equal(DISCORD_COMMANDS.find(command => command.name === "daily-summary").options[0].type, 7);
+  assert.equal(DISCORD_COMMANDS.find(command => command.name === "match-edit").options[0].autocomplete, true);
 });
 
 test("clients can log only to their own Discord-linked profile while staff can select any client", () => {
@@ -77,6 +88,20 @@ test("clients can log only to their own Discord-linked profile while staff can s
   assert.match(resolveMatchClient(data, { actorId: "354409348698106278" }).error, /not linked/);
 });
 
+test("clients can edit only their own matches from the past 24 hours", () => {
+  const data = workspace();
+  const now = new Date("2026-09-10T12:00:00.000Z").getTime();
+  data.matches[0].createdAt = "2026-09-10T11:00:00.000Z";
+  data.matches[1].createdAt = "2026-09-08T11:00:00.000Z";
+  data.clients.push({ id: "client-2", name: "Player Two", discordId: "254409348698106278" });
+  data.matches.push({ id: "other-match", clientId: "client-2", createdAt: "2026-09-10T11:00:00.000Z" });
+  const interaction = { member: { user: { id: USER_ID } } };
+  assert.equal(resolveEditableMatch(data, interaction, "1", false, now).match.id, "1");
+  assert.match(resolveEditableMatch(data, interaction, "2", false, now).error, /past 24 hours/);
+  assert.match(resolveEditableMatch(data, interaction, "other-match", false, now).error, /own linked profile/);
+  assert.equal(resolveEditableMatch(data, interaction, "2", true, now).match.id, "2");
+});
+
 test("client and map autocomplete return Discord-compatible choices", () => {
   const data = workspace();
   const clients = autocompleteChoices(data, {
@@ -91,6 +116,13 @@ test("client and map autocomplete return Discord-compatible choices", () => {
   assert.equal(maps[0].value, "King's Row");
   assert.match(maps[0].name, /Hybrid/);
   assert.ok(maps.length <= 25);
+
+  data.matches[0].date = "2026-09-07";
+  const matches = autocompleteChoices(data, {
+    data: { options: [{ name: "match", type: 3, value: "king", focused: true }] },
+  });
+  assert.equal(matches[0].value, "1");
+  assert.match(matches[0].name, /King's Row/);
 });
 
 test("bot command replies are public by default", () => {
@@ -246,6 +278,7 @@ test("audit messages identify the submitter without exposing client codes", () =
 
 test("daily match summaries count the preceding 24 hours and include zero-game active clients", () => {
   const data = workspace();
+  data.clients[0].discordGoals = { weeklyMatches: 4 };
   data.clients.push(
     { id: "client-2", name: "Player Two", clientCode: "SBC-TEST-02" },
     { id: "client-3", name: "Archived Player", clientCode: "SBC-TEST-03", archivedAt: "2026-09-01T00:00:00.000Z" },
@@ -266,6 +299,7 @@ test("daily match summaries count the preceding 24 hours and include zero-game a
   assert.equal(messages.length, 1);
   assert.match(messages[0], /Player One.*\*\*2\*\* games/);
   assert.match(messages[0], /Player Two.*\*\*0\*\* games/);
+  assert.match(messages[0], /Weekly goal 2\/4 \(50%\)/);
   assert.match(messages[0], /Total: 2 games/);
 });
 
@@ -276,6 +310,65 @@ test("daily summary timing follows the configured coaching timezone", () => {
     { localDate: "2026-09-06", localHour: 9, targetHour: 9, timeZone: "America/Winnipeg", due: true },
   );
   assert.equal(dailySummaryTiming(new Date("2026-09-06T14:00:00.000Z"), "America/Winnipeg", "").targetHour, 9);
+});
+
+test("weekly activity powers goals and the mandatory leaderboard", () => {
+  const data = workspace();
+  data.clients[0].discordGoals = { weeklyMatches: 4 };
+  data.clients.push({ id: "client-2", name: "Player Two", createdAt: "2026-08-01T00:00:00.000Z" });
+  data.matches.push(
+    { id: "week-1", clientId: CLIENT_ID, result: "Win", createdAt: "2026-09-08T14:00:00.000Z" },
+    { id: "week-2", clientId: CLIENT_ID, result: "Loss", createdAt: "2026-09-09T14:00:00.000Z" },
+    { id: "prior-1", clientId: CLIENT_ID, result: "Loss", createdAt: "2026-09-02T14:00:00.000Z" },
+  );
+  const now = new Date("2026-09-09T15:00:00.000Z");
+  const activity = weeklyClientActivity(data, now, "America/Winnipeg");
+  const player = activity.find(row => row.client.id === CLIENT_ID);
+  assert.equal(player.window.startDate, "2026-09-07");
+  assert.equal(player.games, 2);
+  assert.equal(player.goalPercent, 50);
+  assert.equal(player.winRate, 50);
+  assert.equal(player.previousWinRate, 0);
+  assert.equal(player.winRateChange, 50);
+  const leaderboard = weeklyLeaderboardMessages(data, now, "America/Winnipeg").join("\n");
+  assert.match(leaderboard, /Player One/);
+  assert.match(leaderboard, /Player Two/);
+  assert.match(leaderboard, /Goal 2\/4 \(50%\)/);
+});
+
+test("Discord feedback forms create private Coach HQ feedback records", () => {
+  const modal = feedbackModal();
+  assert.equal(modal.type, 9);
+  assert.equal(modal.data.custom_id, "client-feedback");
+  assert.equal(modal.data.components.length, 5);
+  const feedback = buildDiscordFeedback({
+    id: "discord-feedback-1",
+    clientId: CLIENT_ID,
+    category: "Session feedback",
+    rating: "4",
+    message: "I would like more map review.",
+    followUp: "Yes",
+    context: "September 7 session",
+    submittedBy: USER_ID,
+  });
+  assert.equal(feedback.source, "discord");
+  assert.equal(feedback.rating, 4);
+  assert.equal(feedback.issue, true);
+  assert.equal(feedback.testimonialAllowed, false);
+  assert.equal(feedback.privateNote, "I would like more map review.");
+});
+
+test("inactivity alerts include each client once an inactivity threshold is reached", () => {
+  const data = workspace();
+  data.clients[0].createdAt = "2026-08-01T00:00:00.000Z";
+  data.clients.push({ id: "client-2", name: "Recently Active", createdAt: "2026-08-01T00:00:00.000Z" });
+  data.matches.push({ id: "recent-active", clientId: "client-2", createdAt: "2026-09-09T14:00:00.000Z" });
+  const now = new Date("2026-09-10T15:00:00.000Z");
+  const inactive = inactiveClients(data, now, 3);
+  assert.deepEqual(inactive.map(item => item.client.name), ["Player One"]);
+  assert.match(inactivityAlertMessages(inactive)[0], /Player One/);
+  assert.equal(inactivityCheckTiming(new Date("2026-09-10T14:00:00.000Z"), "America/Winnipeg", 10).due, false);
+  assert.equal(inactivityCheckTiming(new Date("2026-09-10T15:00:00.000Z"), "America/Winnipeg", 10).due, true);
 });
 
 test("reminders become due once per configured offset and use the session channel user", () => {

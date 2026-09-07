@@ -868,6 +868,19 @@ and the client app:
 - `/daily-summary [channel]` lets staff post the same rolling 24-hour report
   immediately. It uses the configured daily-summary channel unless a channel
   is selected, and does not suppress the next automatic report.
+- `/me stats`, `/me schedule`, `/me reminders`, `/me recent-matches`, and
+  `/me goals` give linked clients self-service access without a client code.
+- `/match-edit` and `/match-undo` let clients correct their own matches logged
+  within the last 24 hours. Staff can manage older matches or any client, and
+  removed matches retain a recoverable snapshot in the workspace undo log.
+- `/goals set weekly-games:<number>` and `/goals clear` let staff manage weekly
+  match targets. Goal progress appears in `/me goals`, daily summaries, and the
+  mandatory `/leaderboard` for every active client.
+- `/feedback` opens a private feedback form and saves the result directly into
+  the Coach HQ feedback inbox. The public response never repeats its contents.
+- The `discord-client-inactivity-alerts` scheduled function alerts staff once
+  per inactivity episode when an active client crosses the configured number
+  of days without logging a match.
 
 Client-code and map fields provide autocomplete while typing. Map suggestions
 come from the site's Overwatch catalog plus maps already present in Coach HQ.
@@ -875,15 +888,17 @@ Successful match, meeting, and reminder-setting changes are also posted to the
 private channel configured by `DISCORD_AUDIT_CHANNEL_ID`.
 
 Command responses are public so everyone in the channel can see the bot's stats,
-schedule confirmations, meeting lists, and errors. `/match-log` is available to
-all members of the configured server, but non-staff members can save only to the
-Coach HQ client profile linked to their own Discord ID. All other commands
-default to members with Discord's **Manage Server** permission, and the function
-independently checks the guild, configured staff roles/users, or Manage
-Server/Administrator permission before reading client data. If a configured
-staff role does not have Manage Server, grant that role access under **Server
-Settings → Integrations → the bot → Commands** as well. Client codes are
-accepted as command inputs but are never echoed by the bot's response.
+schedule confirmations, meeting lists, and errors. `/match-log`, `/match-edit`,
+`/match-undo`, `/me`, `/leaderboard`, and `/feedback` are available to all
+members of the configured server. Identity checks restrict non-staff match and
+self-service actions to the Coach HQ profile linked to their own Discord ID.
+Feedback text remains private even though its receipt is public. All other
+commands default to members with Discord's **Manage Server** permission, and the
+function independently checks the guild, configured staff roles/users, or
+Manage Server/Administrator permission before reading client data. If a
+configured staff role does not have Manage Server, grant that role access under
+**Server Settings → Integrations → the bot → Commands** as well. Client codes
+are accepted as command inputs but are never echoed by the bot's response.
 
 #### One-time setup
 
@@ -905,7 +920,9 @@ accepted as command inputs but are never echoed by the bot's response.
    - the default reminders channel ID (`DISCORD_REMINDER_CHANNEL_ID`),
    - a private staff audit channel ID (`DISCORD_AUDIT_CHANNEL_ID`),
    - the channel for the public daily match totals
-     (`DISCORD_DAILY_SUMMARY_CHANNEL_ID`), and
+     (`DISCORD_DAILY_SUMMARY_CHANNEL_ID`),
+   - the private staff inactivity-alert channel
+     (`DISCORD_INACTIVITY_CHANNEL_ID`; defaults to the audit channel), and
    - optionally comma-separated coach role/user IDs
      (`DISCORD_STAFF_ROLE_IDS`, `DISCORD_STAFF_USER_IDS`).
 
@@ -920,12 +937,15 @@ accepted as command inputs but are never echoed by the bot's response.
    DISCORD_REMINDER_CHANNEL_ID=<channel ID>
    DISCORD_AUDIT_CHANNEL_ID=<private staff channel ID>
    DISCORD_DAILY_SUMMARY_CHANNEL_ID=<daily summary channel ID>
+   DISCORD_INACTIVITY_CHANNEL_ID=<private inactivity alert channel ID>
    DISCORD_STAFF_ROLE_IDS=<optional comma-separated role IDs>
    DISCORD_STAFF_USER_IDS=<optional comma-separated user IDs>
    COACH_TIME_ZONE=America/Winnipeg
    DISCORD_REMINDER_OFFSETS_MINUTES=1440,60
    DISCORD_REMINDER_GRACE_MINUTES=10
    DISCORD_DAILY_SUMMARY_HOUR=9
+   DISCORD_INACTIVITY_DAYS=3
+   DISCORD_INACTIVITY_ALERT_HOUR=10
    DISCORD_REMINDER_ADMIN_SECRET=<a new long random value>
    ```
 
@@ -934,6 +954,9 @@ accepted as command inputs but are never echoed by the bot's response.
    default reminder offsets send at 24 hours and 1 hour before each meeting.
    The daily summary hour uses a 24-hour clock and defaults to 9 AM in
    `COACH_TIME_ZONE`.
+   Inactivity is checked daily at 10 AM in that timezone. A client is reported
+   once after three inactive days by default, then becomes eligible for another
+   alert only after logging a new match.
    Generate the admin secret locally with:
 
    ```powershell
@@ -996,6 +1019,13 @@ accepted as command inputs but are never echoed by the bot's response.
    You can also run `/daily-summary` in Discord at any time; use its optional
    `channel` field to send the report somewhere other than the configured
    daily-summary channel.
+
+10. **Test client self-service.** Make sure a test client's numeric Discord ID
+    is linked in Coach HQ, then run `/me stats`, `/me goals`, `/match-edit`, and
+    `/feedback` from that Discord account. Use `/goals set` as staff and verify
+    the target appears in `/leaderboard` and the next daily report. The
+    inactivity monitor appears as `discord-client-inactivity-alerts` under
+    **Netlify → Functions** after a published deploy.
 
 Discord's HTTP interaction protocol requires signature verification and an
 initial response within three seconds; the function performs a strong workspace

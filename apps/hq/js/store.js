@@ -7,6 +7,7 @@ const DB = {
   playlists: [],        // [{ id, clientId, name, scenarios:[{name, reps}], notes, createdAt }]
   vods: [],             // [{ id, clientId, title, reviewStatus, platform, videoId, url, date, scenario, summary, notes:[{id,t,text,tag,severity}], createdAt }]
   matches: [],          // [{ id, clientId, date, type, role, map, mode, heroes:[name], result, rankBefore, rankAfter, sr, enemyComp, replayCode, notes, createdAt }]
+  discordMatchUndoLog: [], // Recoverable snapshots of matches removed through Discord
   sessions: [],         // [{ id, clientId, date, durationMin, prepMinutes, topics, notes, homework:[{id,text,type,dueDate,done}], createdAt }]
   feedback: [],         // [{ id, clientId, sessionId, rating, privateNote, issue, testimonialAllowed, status, createdAt }]
   teams: [],            // [{ id, name, clientIds, coachIds, goals, scrims, mapPool, compositions, ... }]
@@ -39,7 +40,9 @@ async function loadDB() {
       Object.assign(DB, parsed);
       // Backfill any missing top-level keys from older saves.
       DB.clients ||= []; DB.scenarios ||= {}; DB.playlists ||= []; DB.vods ||= [];
-      DB.matches ||= []; DB.sessions ||= []; DB.feedback ||= []; DB.teams ||= []; DB.referrals ||= []; DB.playbook ||= {}; DB.leads ||= [];
+      DB.matches ||= []; DB.discordMatchUndoLog ||= []; DB.sessions ||= []; DB.feedback ||= []; DB.teams ||= []; DB.referrals ||= []; DB.playbook ||= {}; DB.leads ||= [];
+      const removedMatchIds = new Set(DB.discordMatchUndoLog.map(entry => entry.match && entry.match.id).filter(Boolean));
+      DB.matches = DB.matches.filter(match => !removedMatchIds.has(match.id));
       DB.benchmarks ||= []; DB.scheduled ||= []; DB.reminders ||= []; DB.packageTemplates ||= []; DB.settings ||= {};
       DB.coaches ||= []; DB.cloud ||= { revision: 0, updatedAt: null };
     }

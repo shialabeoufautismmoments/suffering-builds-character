@@ -99,7 +99,7 @@ async function runDailySummary(now = new Date()) {
   const claim = await claimDelivery(store, current, timing.localDate, now);
   if (!claim.record) return { sent: false, reason: claim.skipped, ...timing };
 
-  const messages = dailyMatchSummaryMessages(workspace, now);
+  const messages = dailyMatchSummaryMessages(workspace, now, 1900, timing.timeZone);
   try {
     for (const content of messages) await postToDiscord(channelId, token, content);
     await finishDelivery(store, claim.record, "sent", { messageCount: messages.length });

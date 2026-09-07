@@ -43,8 +43,10 @@ Sync.mergeArray = function (local = [], remote = []) {
 
 Sync.merge = function (local, remote) {
   const merged = { ...remote, ...local };
-  ['clients', 'playlists', 'vods', 'matches', 'sessions', 'feedback', 'teams', 'referrals', 'leads', 'benchmarks', 'scheduled', 'reminders', 'packageTemplates', 'coaches']
+  ['clients', 'playlists', 'vods', 'matches', 'discordMatchUndoLog', 'sessions', 'feedback', 'teams', 'referrals', 'leads', 'benchmarks', 'scheduled', 'reminders', 'packageTemplates', 'coaches']
     .forEach(key => { merged[key] = Sync.mergeArray(local[key], remote[key]); });
+  const removedMatchIds = new Set((merged.discordMatchUndoLog || []).map(entry => entry.match && entry.match.id).filter(Boolean));
+  merged.matches = (merged.matches || []).filter(match => !removedMatchIds.has(match.id));
   merged.scenarios = { ...(remote.scenarios || {}), ...(local.scenarios || {}) };
   merged.playbook = { ...(remote.playbook || {}), ...(local.playbook || {}) };
   merged.settings = { ...(remote.settings || {}), ...(local.settings || {}) };
@@ -55,7 +57,7 @@ Sync.merge = function (local, remote) {
 Sync.apply = async function (data) {
   if (!data || !Array.isArray(data.clients)) return false;
   const defaults = {
-    clients: [], scenarios: {}, playlists: [], vods: [], matches: [], sessions: [], feedback: [], teams: [], referrals: [],
+    clients: [], scenarios: {}, playlists: [], vods: [], matches: [], discordMatchUndoLog: [], sessions: [], feedback: [], teams: [], referrals: [],
     playbook: {}, leads: [], benchmarks: [], scheduled: [], reminders: [],
     packageTemplates: [], coaches: [], settings: {}, cloud: { revision: 0, updatedAt: null },
     activeClientId: null,

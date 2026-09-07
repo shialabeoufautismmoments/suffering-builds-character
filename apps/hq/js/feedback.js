@@ -1,12 +1,15 @@
 /* =============================================================================
    FEEDBACK - private post-session ratings, issue triage, and separately
-   permissioned testimonial quotes submitted through the client portal.
+   permissioned testimonial quotes submitted through the client portal or Discord.
    ============================================================================= */
 const Feedback = { filter: 'attention' };
 
 Feedback.client = item => getClient(item.clientId) || { name: 'Former client' };
 Feedback.session = item => (DB.sessions || []).find(session => session.id === item.sessionId) || null;
-Feedback.isAttention = item => item.status !== 'resolved' && (item.priority === 'high' || item.issue || Number(item.rating) <= 2);
+Feedback.isAttention = item => {
+  const rating = Number(item.rating);
+  return item.status !== 'resolved' && (item.priority === 'high' || item.issue || (rating > 0 && rating <= 2));
+};
 Feedback.stars = rating => `<span class="feedback-stars" aria-label="${rating} out of 5 stars">${'★'.repeat(Number(rating) || 0)}${'☆'.repeat(Math.max(0, 5 - Number(rating || 0)))}</span>`;
 Feedback.items = function () {
   return (DB.feedback || []).slice().sort((a, b) =>
@@ -48,8 +51,11 @@ Feedback.card = function (item) {
   const client = Feedback.client(item);
   const session = Feedback.session(item);
   const attention = Feedback.isAttention(item);
+  const source = item.source === 'discord'
+    ? `Discord · ${UI.escape(item.category || 'General coaching')}${item.context ? ` · ${UI.escape(item.context)}` : ''}`
+    : session ? `${UI.fmtDate(session.date)}${session.topics ? ` · ${UI.escape(session.topics)}` : ''}` : 'Session no longer in workspace';
   return `<article class="feedback-card ${attention ? 'attention' : ''}">
-    <div class="feedback-card-head"><div><h2>${UI.escape(client.name)}</h2><p>${session ? `${UI.fmtDate(session.date)}${session.topics ? ` · ${UI.escape(session.topics)}` : ''}` : 'Session no longer in workspace'}</p></div><div>${Feedback.stars(item.rating)}<span class="pill ${item.status === 'resolved' ? 'good' : attention ? 'mistake' : ''}">${item.status || 'new'}</span></div></div>
+    <div class="feedback-card-head"><div><h2>${UI.escape(client.name)}</h2><p>${source}</p></div><div>${item.rating ? Feedback.stars(item.rating) : ''}<span class="pill ${item.status === 'resolved' ? 'good' : attention ? 'mistake' : ''}">${item.status || 'new'}</span></div></div>
     ${item.privateNote ? `<section><span>Private feedback</span><p>${UI.escape(item.privateNote)}</p></section>` : ''}
     ${item.issue ? `<section class="feedback-issue"><span>Client requested follow-up</span><p>${UI.escape(item.issueDetails || 'No additional details supplied.')}</p></section>` : ''}
     ${item.testimonialAllowed ? `<section class="feedback-testimonial"><span>Public quote permission granted · ${UI.escape(item.publicationStatus || 'Not reviewed')}</span><blockquote>${UI.escape(item.publicQuote || 'Permission granted without a quote.')}</blockquote></section>` : '<p class="muted small">No testimonial permission granted.</p>'}

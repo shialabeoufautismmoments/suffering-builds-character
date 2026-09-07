@@ -12,6 +12,7 @@ const OW_MAP_MODE = Object.fromEntries(OVERWATCH_CATALOG.maps.map(map => [map.na
 const OW_HERO_NAMES = OVERWATCH_CATALOG.heroes.map(hero => hero.name);
 const OW_ROLES = ["Tank", "Damage", "Support"];
 const MATCH_TYPES = ["Competitive", "Scrim", "Quick Play", "Custom", "Tournament"];
+const FEEDBACK_CATEGORIES = ["General coaching", "Session feedback", "Scheduling", "Technical issue", "Other"];
 
 export const DISCORD_COMMANDS = [
   {
@@ -178,6 +179,102 @@ export const DISCORD_COMMANDS = [
       },
     ],
   },
+  {
+    name: "me",
+    description: "View your linked Coach HQ information",
+    type: 1,
+    contexts: [0],
+    integration_types: [0],
+    options: [
+      {
+        type: 1,
+        name: "stats",
+        description: "View your match record and map win rates",
+        options: [{ type: 3, name: "map", description: "Optional map filter", required: false, max_length: 120, autocomplete: true }],
+      },
+      { type: 1, name: "schedule", description: "View your upcoming coaching meetings" },
+      { type: 1, name: "reminders", description: "View your meeting reminder settings" },
+      {
+        type: 1,
+        name: "recent-matches",
+        description: "View your recently logged matches",
+        options: [{ type: 4, name: "limit", description: "Number of matches to show", required: false, min_value: 1, max_value: 10 }],
+      },
+      { type: 1, name: "goals", description: "View your weekly match goal and progress" },
+    ],
+  },
+  {
+    name: "match-edit",
+    description: "Correct one of your logged matches",
+    type: 1,
+    contexts: [0],
+    integration_types: [0],
+    options: [
+      { type: 3, name: "match", description: "Match to edit", required: true, max_length: 100, autocomplete: true },
+      { type: 3, name: "map", description: "Corrected map", required: false, max_length: 80, autocomplete: true },
+      { type: 3, name: "result", description: "Corrected result", required: false, choices: [
+        { name: "Win", value: "Win" }, { name: "Loss", value: "Loss" }, { name: "Draw", value: "Draw" },
+      ] },
+      { type: 3, name: "role", description: "Corrected role", required: false, choices: OW_ROLES.map(value => ({ name: value, value })) },
+      { type: 3, name: "heroes", description: "Corrected comma-separated heroes", required: false, max_length: 400 },
+      { type: 3, name: "replay-code", description: "Corrected replay code", required: false, max_length: 40 },
+      { type: 3, name: "notes", description: "Replacement coaching notes", required: false, max_length: 1500 },
+    ],
+  },
+  {
+    name: "match-undo",
+    description: "Remove an accidentally logged match",
+    type: 1,
+    contexts: [0],
+    integration_types: [0],
+    options: [
+      { type: 3, name: "match", description: "Match to remove", required: true, max_length: 100, autocomplete: true },
+      { type: 5, name: "confirm", description: "Confirm that this match should be removed", required: true },
+    ],
+  },
+  {
+    name: "goals",
+    description: "Manage client weekly match goals",
+    type: 1,
+    contexts: [0],
+    integration_types: [0],
+    default_member_permissions: String(MANAGE_GUILD),
+    options: [
+      {
+        type: 1,
+        name: "set",
+        description: "Set a client's weekly game target",
+        options: [
+          { type: 4, name: "weekly-games", description: "Games the client should log each week", required: true, min_value: 1, max_value: 500 },
+          { type: 3, name: "code", description: "Private client code", required: false, min_length: 4, max_length: 80, autocomplete: true },
+          { type: 6, name: "client", description: "Linked Discord client", required: false },
+        ],
+      },
+      {
+        type: 1,
+        name: "clear",
+        description: "Remove a client's weekly game target",
+        options: [
+          { type: 3, name: "code", description: "Private client code", required: false, min_length: 4, max_length: 80, autocomplete: true },
+          { type: 6, name: "client", description: "Linked Discord client", required: false },
+        ],
+      },
+    ],
+  },
+  {
+    name: "leaderboard",
+    description: "View the weekly client activity leaderboard",
+    type: 1,
+    contexts: [0],
+    integration_types: [0],
+  },
+  {
+    name: "feedback",
+    description: "Send private feedback or a coaching request",
+    type: 1,
+    contexts: [0],
+    integration_types: [0],
+  },
 ];
 
 export const clean = (value, max = 1800) => String(value ?? "").trim().slice(0, max);
@@ -280,6 +377,27 @@ export function autocompleteChoices(workspace, interaction) {
         name: clean([client.name || "Client", client.rank].filter(Boolean).join(" — "), 100),
         value: normalizeCode(client.clientCode),
       }));
+  }
+
+  if (focused.name === "match") {
+    const clients = new Map((workspace?.clients || []).map(client => [client.id, client]));
+    return (workspace?.matches || [])
+      .filter(match => match?.id && clients.has(match.clientId))
+      .filter(match => {
+        const client = clients.get(match.clientId);
+        const haystack = [match.date, match.map, match.result, match.role, ...(match.heroes || []), client?.name]
+          .map(value => clean(value, 120).toLocaleLowerCase("en-US")).join(" ");
+        return !query || haystack.includes(query);
+      })
+      .sort((left, right) => String(right.createdAt || right.date || "").localeCompare(String(left.createdAt || left.date || "")))
+      .slice(0, 25)
+      .map(match => {
+        const client = clients.get(match.clientId);
+        return {
+          name: clean([match.date || "No date", client?.name, match.result, match.map].filter(Boolean).join(" — "), 100),
+          value: clean(match.id, 100),
+        };
+      });
   }
 
   if (focused.name === "map") {
@@ -614,6 +732,91 @@ export function modalValues(components = []) {
   return values;
 }
 
+export function feedbackModal() {
+  return {
+    type: 9,
+    data: {
+      custom_id: "client-feedback",
+      title: "Send coaching feedback",
+      components: [
+        {
+          type: 18,
+          label: "Category",
+          component: {
+            type: 3,
+            custom_id: "category",
+            options: FEEDBACK_CATEGORIES.map((value, index) => ({ label: value, value, ...(index === 0 ? { default: true } : {}) })),
+            required: true,
+          },
+        },
+        {
+          type: 18,
+          label: "Rating",
+          description: "Optional overall rating",
+          component: {
+            type: 3,
+            custom_id: "rating",
+            placeholder: "Choose 1-5 stars",
+            options: [5, 4, 3, 2, 1].map(value => ({ label: `${value} star${value === 1 ? "" : "s"}`, value: String(value) })),
+            min_values: 0,
+            max_values: 1,
+            required: false,
+          },
+        },
+        {
+          type: 18,
+          label: "Private message to the coaching team",
+          component: { type: 4, custom_id: "message", style: 2, required: true, min_length: 3, max_length: 1500 },
+        },
+        {
+          type: 18,
+          label: "Do you need a staff follow-up?",
+          component: {
+            type: 3,
+            custom_id: "follow_up",
+            options: [{ label: "No", value: "No", default: true }, { label: "Yes", value: "Yes" }],
+            required: true,
+          },
+        },
+        {
+          type: 18,
+          label: "Session or other context",
+          description: "Optional date, topic, or meeting reference",
+          component: { type: 4, custom_id: "context", style: 1, required: false, max_length: 300 },
+        },
+      ],
+    },
+  };
+}
+
+export function buildDiscordFeedback({ id, clientId, category, rating, message, followUp, context, submittedBy }) {
+  const normalizedCategory = canonicalize(category, FEEDBACK_CATEGORIES);
+  const numericRating = Number(rating);
+  const privateNote = clean(message, 1500);
+  if (!id || !clientId || !privateNote || !FEEDBACK_CATEGORIES.includes(normalizedCategory)) return null;
+  const createdAt = new Date().toISOString();
+  const issue = followUp === "Yes";
+  return {
+    id: clean(id, 100),
+    clientId: clean(clientId, 100),
+    sessionId: "",
+    rating: Number.isInteger(numericRating) && numericRating >= 1 && numericRating <= 5 ? numericRating : 0,
+    privateNote,
+    issue,
+    issueDetails: issue ? privateNote : "",
+    testimonialAllowed: false,
+    publicQuote: "",
+    publicationStatus: "Not reviewed",
+    status: "new",
+    source: "discord",
+    category: normalizedCategory,
+    context: clean(context, 300),
+    submittedByDiscordId: discordId(submittedBy),
+    createdAt,
+    updatedAt: createdAt,
+  };
+}
+
 export function buildDiscordMatch({ id, clientId, date, map, result, type, role, heroes, replayCode, notes, createdBy }) {
   const canonicalMap = canonicalize(map, OW_MAP_NAMES);
   const canonicalRole = canonicalize(role, OW_ROLES);
@@ -675,11 +878,133 @@ export function recentClientMatchCounts(workspace, now = new Date(), hours = 24)
   return activeClients.map(client => ({ client, count: counts.get(client.id) || 0 }));
 }
 
-export function dailyMatchSummaryMessages(workspace, now = new Date(), maxLength = 1900) {
+export function weeklyActivityWindow(now = new Date(), timeZone = DEFAULT_TIME_ZONE) {
+  const zone = validTimeZone(timeZone) ? timeZone : DEFAULT_TIME_ZONE;
+  const end = new Date(now);
+  const parts = partsInTimeZone(end.getTime(), zone);
+  const localDate = `${parts.year}-${String(parts.month).padStart(2, "0")}-${String(parts.day).padStart(2, "0")}`;
+  const dayOfWeek = new Date(Date.UTC(parts.year, parts.month - 1, parts.day)).getUTCDay();
+  const startDate = addDays(localDate, -((dayOfWeek + 6) % 7));
+  const previousStartDate = addDays(startDate, -7);
+  return {
+    timeZone: zone,
+    startDate,
+    previousStartDate,
+    start: zonedTimeToUtc(startDate, "00:00", zone),
+    previousStart: zonedTimeToUtc(previousStartDate, "00:00", zone),
+    end,
+  };
+}
+
+export function weeklyClientActivity(workspace, now = new Date(), timeZone = DEFAULT_TIME_ZONE) {
+  const window = weeklyActivityWindow(now, timeZone);
+  const clients = (workspace?.clients || [])
+    .filter(client => client?.id && !client.archivedAt);
+  return clients.map(client => {
+    const clientMatches = (workspace?.matches || []).filter(match => match?.clientId === client.id);
+    const currentMatches = [];
+    const previousMatches = [];
+    for (const match of clientMatches) {
+      const loggedAt = new Date(match.createdAt).getTime();
+      if (!Number.isFinite(loggedAt) || loggedAt > window.end.getTime()) continue;
+      if (loggedAt >= window.start.getTime()) currentMatches.push(match);
+      else if (loggedAt >= window.previousStart.getTime()) previousMatches.push(match);
+    }
+    const current = record(currentMatches);
+    const previous = record(previousMatches);
+    const rawTarget = Number(client.discordGoals?.weeklyMatches);
+    const target = Number.isInteger(rawTarget) && rawTarget > 0 ? rawTarget : 0;
+    return {
+      client,
+      games: current.total,
+      target,
+      goalPercent: target ? Math.round((current.total / target) * 100) : null,
+      winRate: current.winRate,
+      previousWinRate: previous.winRate,
+      winRateChange: current.winRate === null || previous.winRate === null ? null : current.winRate - previous.winRate,
+      current,
+      previous,
+      window,
+    };
+  });
+}
+
+export function weeklyLeaderboardMessages(workspace, now = new Date(), timeZone = DEFAULT_TIME_ZONE, maxLength = 1900) {
+  const rows = weeklyClientActivity(workspace, now, timeZone).sort((left, right) =>
+    right.games - left.games
+    || (right.goalPercent ?? -1) - (left.goalPercent ?? -1)
+    || (right.winRateChange ?? -Infinity) - (left.winRateChange ?? -Infinity)
+    || clean(left.client.name, 100).localeCompare(clean(right.client.name, 100), undefined, { sensitivity: "base" })
+  );
+  const startDate = rows[0]?.window.startDate || weeklyActivityWindow(now, timeZone).startDate;
+  const heading = `🏆 **Weekly client leaderboard**\nActivity since **${startDate}**:`;
+  const medals = ["🥇", "🥈", "🥉"];
+  const lines = rows.length ? rows.map((row, index) => {
+    const goal = row.target ? ` • Goal ${row.games}/${row.target} (${row.goalPercent}%)` : " • No goal set";
+    const winRate = row.winRate === null ? " • WR —" : ` • WR ${row.winRate}%`;
+    const change = row.winRateChange === null ? "" : ` (${row.winRateChange >= 0 ? "+" : ""}${row.winRateChange} pts)`;
+    return `${medals[index] || `${index + 1}.`} **${escapeDiscordMarkdown(clean(row.client.name, 100) || "Unnamed client")}** — **${row.games}** game${row.games === 1 ? "" : "s"}${goal}${winRate}${change}`;
+  }) : ["• No active clients found."];
+  const messages = [];
+  let current = heading;
+  for (const line of lines) {
+    if (`${current}\n${line}`.length > maxLength) {
+      messages.push(current);
+      current = `🏆 **Weekly client leaderboard — continued**\n${line}`;
+    } else current += `\n${line}`;
+  }
+  messages.push(current);
+  return messages;
+}
+
+export function inactiveClients(workspace, now = new Date(), days = 3) {
+  const end = new Date(now).getTime();
+  const thresholdDays = Math.max(1, Math.min(365, Math.round(Number(days) || 3)));
+  const latestByClient = new Map();
+  for (const match of workspace?.matches || []) {
+    const loggedAt = new Date(match?.createdAt).getTime();
+    if (!match?.clientId || !Number.isFinite(loggedAt) || loggedAt > end) continue;
+    latestByClient.set(match.clientId, Math.max(latestByClient.get(match.clientId) || 0, loggedAt));
+  }
+  return (workspace?.clients || []).filter(client => client?.id && !client.archivedAt).map(client => {
+    const createdAt = new Date(client.createdAt).getTime();
+    const lastActivityMs = latestByClient.get(client.id) || (Number.isFinite(createdAt) ? createdAt : 0);
+    if (!lastActivityMs) return null;
+    const inactiveDays = Math.floor((end - lastActivityMs) / 86_400_000);
+    return inactiveDays >= thresholdDays
+      ? { client, inactiveDays, lastActivityAt: new Date(lastActivityMs).toISOString(), activityKey: String(lastActivityMs) }
+      : null;
+  }).filter(Boolean).sort((left, right) => right.inactiveDays - left.inactiveDays);
+}
+
+export function inactivityAlertMessages(items, maxLength = 1900) {
+  const heading = "⚠️ **Client inactivity alerts**";
+  const lines = items.map(({ client, inactiveDays, lastActivityAt }) =>
+    `• **${escapeDiscordMarkdown(clean(client.name, 100) || "Unnamed client")}** — ${inactiveDays} days inactive (last activity ${discordTimestamp(lastActivityAt, "R")})`
+  );
+  if (!lines.length) return [];
+  const messages = [];
+  let current = heading;
+  for (const line of lines) {
+    if (`${current}\n${line}`.length > maxLength) {
+      messages.push(current);
+      current = `⚠️ **Client inactivity alerts — continued**\n${line}`;
+    } else current += `\n${line}`;
+  }
+  messages.push(current);
+  return messages;
+}
+
+export function dailyMatchSummaryMessages(workspace, now = new Date(), maxLength = 1900, timeZone = DEFAULT_TIME_ZONE) {
   const rows = recentClientMatchCounts(workspace, now);
+  const weekly = new Map(weeklyClientActivity(workspace, now, timeZone).map(row => [row.client.id, row]));
   const heading = `📊 **Daily client match activity**\nGames logged in the past 24 hours through ${discordTimestamp(now)}:`;
   const lines = rows.length
-    ? rows.map(({ client, count }) => `• **${escapeDiscordMarkdown(clean(client.name, 100) || "Unnamed client")}** — **${count}** game${count === 1 ? "" : "s"}`)
+    ? rows.map(({ client, count }) => {
+      const goal = weekly.get(client.id);
+      const progress = goal?.target ? ` • Weekly goal ${goal.games}/${goal.target} (${goal.goalPercent}%)` : "";
+      return `• **${escapeDiscordMarkdown(clean(client.name, 100) || "Unnamed client")}** — **${count}** game${count === 1 ? "" : "s"}${progress}`;
+    })
     : ["• No active clients found."];
   const total = rows.reduce((sum, row) => sum + row.count, 0);
   const footer = `**Total: ${total} game${total === 1 ? "" : "s"}**`;

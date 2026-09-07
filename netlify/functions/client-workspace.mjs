@@ -202,6 +202,7 @@ function clientView(workspace, client) {
 function applyMatch(workspace, client, input) {
   workspace.matches ||= [];
   const id = clean(input.id, 80) || uid();
+  if ((workspace.discordMatchUndoLog || []).some(entry => entry?.match?.id === id)) return;
   const existing = workspace.matches.find(match => match.id === id && match.clientId === client.id);
   const result = canonicalize(input.result, ["Win", "Loss", "Draw"]);
   const map = canonicalize(clean(input.map, 120), OW_MAP_NAMES);
