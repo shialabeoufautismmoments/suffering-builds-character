@@ -21,6 +21,16 @@
     if (!response.ok) throw new Error(result.error || `Sync failed (${response.status}).`);
     return result;
   }
+  async function availabilityRequest(code, day) {
+    const response = await fetch('/api/client-availability', {
+      method: day ? 'PUT' : 'GET',
+      headers: { 'x-client-code': String(code || ''), ...(day ? { 'Content-Type': 'application/json' } : {}) },
+      body: day ? JSON.stringify(day) : undefined,
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !Array.isArray(result.days)) throw new Error(result.error || 'Could not sync availability. Try again when connected.');
+    return result;
+  }
   window.clientApi = {
     appVersion: async () => 'web-3.7.0',
     cacheGet: async () => cacheGet(),
@@ -35,6 +45,8 @@
       cacheSet({ lastCode: String(code || '').trim().toUpperCase(), workspace: result.data });
       return result;
     },
+    availabilityGet: code => availabilityRequest(code),
+    availabilityPut: (code, day) => availabilityRequest(code, day),
     discordAvatarLookup: async (code, discordId) => {
       const response = await fetch(`/api/discord-avatar?id=${encodeURIComponent(discordId)}`, {
         headers: { 'x-client-code': String(code || '') },

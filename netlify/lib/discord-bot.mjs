@@ -275,6 +275,19 @@ export const DISCORD_COMMANDS = [
     contexts: [0],
     integration_types: [0],
   },
+  {
+    name: "availability",
+    description: "Post a client's available coaching times in Discord's local time format",
+    type: 1,
+    contexts: [0],
+    integration_types: [0],
+    default_member_permissions: String(MANAGE_GUILD),
+    options: [
+      { type: 3, name: "client", description: "Client to look up by name", required: true, autocomplete: true },
+      { type: 7, name: "channel", description: "Where to post (defaults to this channel)", channel_types: [0, 5, 10, 11, 12] },
+      { type: 4, name: "days", description: "Days ahead to include (default 7)", min_value: 1, max_value: 7 },
+    ],
+  },
 ];
 
 export const clean = (value, max = 1800) => String(value ?? "").trim().slice(0, max);
@@ -356,6 +369,14 @@ export function autocompleteChoices(workspace, interaction) {
   const focused = focusedCommandOption(interaction?.data?.options || []);
   if (!focused) return [];
   const query = clean(focused.value, 100).toLocaleLowerCase("en-US");
+
+  if (interaction.data?.name === "availability" && focused.name === "client") {
+    return (workspace?.clients || [])
+      .filter(client => client.id && !client.archivedAt && clean(client.name, 100).toLocaleLowerCase("en-US").includes(query))
+      .sort((left, right) => clean(left.name, 100).localeCompare(clean(right.name, 100)))
+      .slice(0, 25)
+      .map(client => ({ name: clean(client.name, 100) || "Client", value: client.id }));
+  }
 
   if (focused.name === "code") {
     const seen = new Set();

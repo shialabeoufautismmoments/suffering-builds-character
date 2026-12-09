@@ -56,7 +56,7 @@ function workspace() {
 
 test("Discord command definitions expose the requested workflows", () => {
   assert.deepEqual(DISCORD_COMMANDS.map(command => command.name), [
-    "client-stats", "meeting", "match-log", "reminders", "daily-summary", "me", "match-edit", "match-undo", "goals", "leaderboard", "feedback",
+    "client-stats", "meeting", "match-log", "reminders", "daily-summary", "me", "match-edit", "match-undo", "goals", "leaderboard", "feedback", "availability",
   ]);
   const publicCommands = new Set(["match-log", "me", "match-edit", "match-undo", "leaderboard", "feedback"]);
   assert.ok(DISCORD_COMMANDS.filter(command => !publicCommands.has(command.name)).every(command => command.default_member_permissions === "32"));
@@ -299,7 +299,8 @@ test("daily match summaries count the preceding 24 hours and include zero-game a
   assert.equal(messages.length, 1);
   assert.match(messages[0], /Player One.*\*\*2\*\* games/);
   assert.match(messages[0], /Player Two.*\*\*0\*\* games/);
-  assert.match(messages[0], /Weekly goal 2\/4 \(50%\)/);
+  // The third match falls outside the daily window but inside the same week.
+  assert.match(messages[0], /Weekly goal 3\/4 \(75%\)/);
   assert.match(messages[0], /Total: 2 games/);
 });
 

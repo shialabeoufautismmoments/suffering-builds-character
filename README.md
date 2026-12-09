@@ -878,6 +878,11 @@ and the client app:
   mandatory `/leaderboard` for every active client.
 - `/feedback` opens a private feedback form and saves the result directly into
   the Coach HQ feedback inbox. The public response never repeats its contents.
+- In **Client Workspace → Sessions → Daily availability**, clients can save up
+  to four windows for a date in their own time zone. Staff can run `/availability`
+  and select the client by name. The command posts up to seven days of upcoming
+  windows using Discord timestamps, which display in each reader's time zone.
+  Use the optional `channel` field to post in a different channel in the server.
 - The `discord-client-inactivity-alerts` scheduled function alerts staff once
   per inactivity episode when an active client crosses the configured number
   of days without logging a match.

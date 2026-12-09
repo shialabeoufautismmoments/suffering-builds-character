@@ -655,6 +655,7 @@ function renderSessions() {
     <div class="card mb"><div class="card-head"><h2>Upcoming Sessions</h2></div>
       ${upcoming.length ? upcoming.map(s => `<div class="list-row"><div><b>${fmt(s.date)}${s.time ? ' - ' + E(s.time) : ''}</b>${s.notes ? `<div class="muted">${E(s.notes)}</div>` : ''}</div></div>`).join('') : '<div class="empty">No upcoming sessions scheduled yet.</div>'}
     </div>
+    ${typeof Availability === 'undefined' ? '' : Availability.render()}
     <div class="card mb"><div class="card-head"><h2>Request your next session</h2></div>
       <form onsubmit="submitSessionRequest(event)">
         <div class="row"><input id="sr-times" placeholder="Preferred day/time (e.g. Tue evenings, Sat after 2pm)"></div>
@@ -969,6 +970,7 @@ async function syncPull() {
     State.data = result.data;
     toast('Refreshed from coaching workspace.', 'good');
     renderShell();
+    if (State.view === 'sessions' && typeof Availability !== 'undefined' && !Availability.owner?.loading && !Availability.owner?.saving) Availability.load();
   } catch (e) { toast(e.message || 'Refresh failed.', 'bad'); }
 }
 async function logout() {
@@ -980,6 +982,7 @@ async function logout() {
   State.code = '';
   State.data = null;
   State.since = null;
+  if (typeof Availability !== 'undefined') Availability.owner = null;
   await window.clientApi.cacheSet({});
   renderLogin();
 }

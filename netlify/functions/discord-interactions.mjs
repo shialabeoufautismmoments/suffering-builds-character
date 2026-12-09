@@ -1,4 +1,5 @@
 import { getStore } from "@netlify/blobs";
+import { availabilityMessage, readAvailability } from "../lib/client-availability.mjs";
 import {
   DEFAULT_TIME_ZONE,
   auditMessage,
@@ -702,6 +703,29 @@ async function handleDailySummary(interaction, store) {
   }));
 }
 
+async function handleAvailability(interaction, store) {
+  const options = commandOptions(interaction.data?.options);
+  const workspace = await readWorkspace(store);
+  const client = (workspace?.clients || []).find(item => item.id === options.client && !item.archivedAt);
+  if (!client) return unavailable("Choose an active client from the autocomplete list.");
+
+  const horizon = options.days ?? 7;
+  if (!Number.isInteger(horizon) || horizon < 1 || horizon > 7) return unavailable("Choose between 1 and 7 days.");
+  const destination = options.channel ? discordId(options.channel) : "";
+  if (options.channel && !interaction.data?.resolved?.channels?.[destination]) {
+    return unavailable("Choose a destination channel in this server.");
+  }
+
+  const now = Date.now();
+  const content = availabilityMessage(client.name, await readAvailability(client.id, now), { now, horizon });
+  if (!content) return unavailable("This client has no available times saved in that date range.");
+
+  if (!destination || destination === interaction.channel_id) return json(messageResponse({ content }));
+  const result = await postDiscordMessage(destination, content);
+  if (!result.ok) return unavailable(result.error);
+  return json(messageResponse({ content: `Posted availability in <#${destination}>.`, ephemeral: true }));
+}
+
 export default async request => {
   if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
   const rawBody = await request.text();
@@ -770,6 +794,7 @@ export default async request => {
     if (interaction.data?.name === "leaderboard") return handleLeaderboard(interaction, store);
     if (interaction.data?.name === "feedback") return handleFeedbackCommand(interaction, store);
     if (interaction.data?.name === "daily-summary") return handleDailySummary(interaction, store);
+    if (interaction.data?.name === "availability") return handleAvailability(interaction, store);
     return unavailable("Unknown command. Re-register the Discord commands and try again.");
   } catch (error) {
     console.error("Discord interaction failed:", error?.message || error);
