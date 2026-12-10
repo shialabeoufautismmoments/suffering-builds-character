@@ -332,9 +332,20 @@ Playlists.parse = function (text, fallbackName) {
 };
 
 Playlists.import = async function () {
-  const files = await window.api.importPlaylists();
-  if (!files) return;
   const c = activeClient();
+  if (!c) return;
+  let files;
+  try {
+    files = await window.api.importPlaylists();
+  } catch {
+    UI.toast('Could not read the selected playlist files. Try selecting them again.', 'bad');
+    return;
+  }
+  if (!files) return;
+  if (activeClient()?.id !== c.id) {
+    UI.toast('The active client changed. Select the intended client and import again.', 'bad');
+    return;
+  }
   let imported = 0, recovered = 0, last = null;
   files.forEach(f => {
     const res = Playlists.parse(f.content, f.name.replace(/\.json$/i, ''));
