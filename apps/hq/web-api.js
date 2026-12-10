@@ -105,7 +105,27 @@
       };
       input.click();
     }),
-    importPlaylists: async () => null,
+    importPlaylists: () => new Promise(resolve => {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = '.json,application/json';
+      input.multiple = true;
+      input.hidden = true;
+      input.addEventListener('cancel', () => {
+        input.remove();
+        resolve(null);
+      }, { once: true });
+      input.addEventListener('change', () => {
+        const files = Array.from(input.files);
+        input.remove();
+        resolve(files.length ? Promise.all(files.map(async file => ({
+          name: file.name,
+          content: await file.text(),
+        }))) : null);
+      }, { once: true });
+      document.body.appendChild(input);
+      input.click();
+    }),
     pushToSteam: () => unsupported('Steam playlist push is only available in the desktop app.'),
     readStatsFolder: () => unsupported("Local KovaaK's stats folder import is only available in the desktop app."),
     kovaaksWebSync: () => unsupported("KovaaK's web sync is only available in the desktop app right now."),
