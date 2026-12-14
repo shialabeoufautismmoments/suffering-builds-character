@@ -25,6 +25,29 @@
     for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
     return new Blob([bytes], { type: mime });
   };
+  function pickFiles({ accept, directory = false }) {
+    return new Promise((resolve, reject) => {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.multiple = true;
+      input.hidden = true;
+      if (directory && 'webkitdirectory' in input) input.webkitdirectory = true;
+      else input.accept = accept;
+      const finish = files => {
+        input.remove();
+        resolve(files);
+      };
+      input.addEventListener('cancel', () => finish(null), { once: true });
+      input.addEventListener('change', () => finish(Array.from(input.files)), { once: true });
+      document.body.appendChild(input);
+      try {
+        input.click();
+      } catch (error) {
+        input.remove();
+        reject(error);
+      }
+    });
+  }
   async function authedFetch(url, options = {}) {
     const response = await fetch(url, {
       ...options,
@@ -105,29 +128,13 @@
       };
       input.click();
     }),
-    importPlaylists: () => new Promise(resolve => {
-      const input = document.createElement('input');
-      input.type = 'file';
-      input.accept = '.json,application/json';
-      input.multiple = true;
-      input.hidden = true;
-      input.addEventListener('cancel', () => {
-        input.remove();
-        resolve(null);
-      }, { once: true });
-      input.addEventListener('change', () => {
-        const files = Array.from(input.files);
-        input.remove();
-        resolve(files.length ? Promise.all(files.map(async file => ({
-          name: file.name,
-          content: await file.text(),
-        }))) : null);
-      }, { once: true });
-      document.body.appendChild(input);
-      input.click();
-    }),
+    importPlaylists: async () => {
+      const files = await pickFiles({ accept: '.json,application/json' });
+      if (!files?.length) return null;
+      return Promise.all(files.map(async file => ({ name: file.name, content: await file.text() })));
+    },
     pushToSteam: () => unsupported('Steam playlist push is only available in the desktop app.'),
-    readStatsFolder: () => unsupported("Local KovaaK's stats folder import is only available in the desktop app."),
+    readStatsFolder: () => pickFiles({ directory: true, accept: '.csv,text/csv' }),
     kovaaksWebSync: () => unsupported("KovaaK's web sync is only available in the desktop app right now."),
     renderCard: () => unsupported('Image card rendering is only available in the desktop app.'),
     captureRegion: () => unsupported('Screen capture is only available in the desktop app.'),

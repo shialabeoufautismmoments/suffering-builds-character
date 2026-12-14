@@ -6,14 +6,14 @@ const Telemetry = {};
 // Per-session parsed runs, scoped to the client they were imported for.
 Telemetry.session = { clientId: null, byScenario: {}, activity: {} };
 
-const STATS_RE = /(.+?) - Challenge - (\d{4}\.\d{2}\.\d{2})-(\d{2})\.\d{2}\.\d{2}.*Stats\.csv/i;
+const STATS_RE = /(.+?) - Challenge - (\d{4}\.\d{2}\.\d{2})-(\d{2})\.\d{2}\.\d{2}.*Stats\.csv$/i;
 const DEFAULT_KOVAAKS_BENCHMARKS = ['959'];
 
 Telemetry.parseFile = function (name, content) {
   const m = name.match(STATS_RE);
   if (!m) return null;
   const score = content.match(/Score:\s*,\s*([-\d.]+)/i);
-  if (!score) return null;
+  if (!score || !Number.isFinite(Number(score[1]))) return null;
   const shots = content.match(/Shots:\s*,\s*([-\d.]+)/i);
   const hits = content.match(/Hits:\s*,\s*([-\d.]+)/i);
   return {
@@ -229,10 +229,10 @@ UI.renderers.telemetry = function (el) {
 
   el.innerHTML = `
     <div class="page-head">
-      <div><h1>Telemetry</h1><div class="sub">KovaaK's stats for <b>${UI.escape(c.name)}</b>. Sync public benchmark scores or import their Stats folder for full progression.</div></div>
+      <div><h1>Telemetry</h1><div class="sub">KovaaK's stats for <b>${UI.escape(c.name)}</b>. Choose the full Stats folder. Importing replaces this client's personal bests and training history.</div></div>
       <div class="flex gap-sm center">
         ${seg('stats')}
-        <button class="btn btn-primary" onclick="Telemetry.import()">Import Stats Folder</button>
+        <button class="btn btn-primary" onclick="Telemetry.import(this)">Import Stats Folder</button>
       </div>
     </div>
 
@@ -368,29 +368,56 @@ Telemetry.progressCard = function (post) {
   Cards.progress(c.id, post);
 };
 
-Telemetry.import = async function () {
-  const c = activeClient();
-  UI.toast('Reading stats folder...');
-  const files = await window.api.readStatsFolder();
-  if (!files) return;
-  if (files.error) { UI.toast('Read error: ' + files.error, 'bad'); return; }
-
-  const byScenario = {}, activity = {};
+Telemetry.import = async function (button) {
+  const clientId = activeClient()?.id;
+  if (!clientId || Telemetry.importing) return;
+  const byScenario = Object.create(null), activity = {};
   let parsed = 0;
-  for (const f of files) {
-    const run = Telemetry.parseFile(f.name, f.content);
-    if (!run) continue;
-    (byScenario[run.scenario] ||= []).push(run);
-    activity[run.date] = (activity[run.date] || 0) + 1;
-    ensureScenario(run.scenario);
-    parsed++;
+  try {
+    const files = await window.api.readStatsFolder();
+    if (!files) return;
+    if (!Array.isArray(files)) {
+      UI.toast(files.error || files.msg || 'Could not open the Stats folder.', 'bad');
+      return;
+    }
+
+    // Only read run CSVs, in batches so large folders never load all their text at once.
+    const stats = files.filter(file => STATS_RE.test(file.name));
+    Telemetry.importing = true;
+    if (button) button.disabled = true;
+    const batchSize = 32;
+    for (let i = 0; i < stats.length; i += batchSize) {
+      if (button) button.textContent = `Reading ${i + 1}–${Math.min(i + batchSize, stats.length)} of ${stats.length}…`;
+      const runs = await Promise.all(stats.slice(i, i + batchSize).map(async file => {
+        // The desktop API supplies content directly. The browser returns File objects.
+        return Telemetry.parseFile(file.name, file.content ?? await file.text());
+      }));
+      for (const run of runs) {
+        if (!run) continue;
+        (byScenario[run.scenario] ||= []).push(run);
+        activity[run.date] = (activity[run.date] || 0) + 1;
+        parsed++;
+      }
+    }
+  } catch {
+    UI.toast('Could not read the Stats folder. Check file access and try again.', 'bad');
+    return;
+  } finally {
+    Telemetry.importing = false;
+    if (button) { button.disabled = false; button.textContent = 'Import Stats Folder'; }
   }
   if (!parsed) { UI.toast('No KovaaK\'s stats files recognised in that folder.', 'bad'); return; }
+  const c = activeClient();
+  if (c?.id !== clientId) {
+    UI.toast('The active client changed. Select the intended client and import again.', 'bad');
+    return;
+  }
 
   // Compute PR snapshot and persist it on the client.
-  const prs = {};
-  const prHistory = {};
+  const prs = Object.create(null);
+  const prHistory = Object.create(null);
   for (const [name, runs] of Object.entries(byScenario)) {
+    ensureScenario(name);
     let pr = -Infinity, lastDate = '';
     runs.forEach(r => { if (r.score > pr) pr = r.score; if (r.date > lastDate) lastDate = r.date; });
     prs[name] = { pr, plays: runs.length, lastDate: lastDate.replace(/\./g, '-') };
