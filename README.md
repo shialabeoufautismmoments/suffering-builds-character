@@ -878,8 +878,14 @@ and the client app:
   mandatory `/leaderboard` for every active client.
 - `/feedback` opens a private feedback form and saves the result directly into
   the Coach HQ feedback inbox. The public response never repeats its contents.
-- In **Client Workspace → Sessions → Daily availability**, clients can save up
-  to four windows for a date in their own time zone. Staff can run `/availability`
+- In **Client Workspace → Sessions → Daily availability**, clients can select
+  multiple dates up to 90 days ahead and save up to four time windows in their
+  time zone for all of them at once. Saving replaces times on selected dates
+  only. Select a saved date to edit it or clear its times. In **Coach HQ**,
+  the client dashboard, Sessions page and scheduling dialog show upcoming
+  availability in the coach's local time alongside the client's original times
+  when their time zones differ. Use **Refresh** to check for changes.
+  Staff can run `/availability`
   and select the client by name. The command posts up to seven days of upcoming
   windows using Discord timestamps, which display in each reader's time zone.
   Use the optional `channel` field to post in a different channel in the server.

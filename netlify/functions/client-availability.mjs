@@ -1,5 +1,5 @@
 import { getStore } from "@netlify/blobs";
-import { normalizeAvailabilityDay, readAvailability, saveAvailability } from "../lib/client-availability.mjs";
+import { normalizeAvailability, readAvailability, saveAvailability } from "../lib/client-availability.mjs";
 import { findClientByCode } from "../lib/discord-bot.mjs";
 
 const json = (body, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -17,9 +17,9 @@ export default async request => {
   const now = Date.now();
   if (request.method === "GET") return json({ days: await readAvailability(client.id, now) });
 
-  const { day, error } = normalizeAvailabilityDay(await request.json().catch(() => null), now);
+  const { days: changes, error } = normalizeAvailability(await request.json().catch(() => null), now);
   if (error) return json({ error }, 400);
-  const days = await saveAvailability(client.id, day, now);
+  const days = await saveAvailability(client.id, changes, now);
   if (!days) return json({ error: "Availability changed while saving. Try again." }, 409);
   return json({ days });
 };

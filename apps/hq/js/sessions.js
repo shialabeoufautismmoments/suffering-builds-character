@@ -6,6 +6,58 @@ const Sessions = {};
 const HW_TYPES = { playlist: 'Playlist', vod: 'Watch VOD', map: 'Map review', drill: 'Drill', other: 'Other' };
 Sessions._formHw = [];
 
+// Read the latest times separately from the locally cached, writable workspace.
+Sessions.availabilityHtml = function (days) {
+  const now = Date.now();
+  const ranges = days.flatMap(day => day.windows.map(window => ({ ...window, date: day.date, zone: day.timeZone })))
+    .filter(window => window.endAt > now)
+    .sort((a, b) => a.startAt - b.startAt);
+  if (!ranges.length) return '<p class="muted">No upcoming availability shared.</p>';
+
+  const options = { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' };
+  const local = new Intl.DateTimeFormat(UI.LOCALE, options);
+  const localZone = local.resolvedOptions().timeZone;
+  const rows = ranges.map(({ date, start, end, startAt, endAt, zone }) => {
+    // Display the original wall times alongside the converted range.
+    const original = `${UI.fmtDate(date)}, ${start}–${end}${end < start ? ' next day' : ''} (${zone})`;
+    return `<li style="padding:.45rem 0;border-bottom:1px solid var(--border-soft)">
+      <b>${UI.escape(local.formatRange(startAt, endAt))}</b>
+      ${zone === localZone ? '' : `<div class="muted">Client · ${UI.escape(original)}</div>`}
+    </li>`;
+  }).join('');
+  return `<p class="muted">Your time · ${UI.escape(localZone)}</p>
+    <ul style="max-height:13rem;overflow:auto;list-style:none;padding:0">${rows}</ul>`;
+};
+
+Sessions.showAvailability = function (container, clientId) {
+  const panel = container.querySelector('[data-client-availability]');
+  if (!panel) return;
+  panel.hidden = !window.api.coachAvailabilityGet || clientIsArchived(getClient(clientId));
+  panel.replaceChildren();
+  if (panel.hidden) return;
+  panel.innerHTML = `<div class="card-head">
+      <h2>Client availability</h2><button type="button" class="btn btn-sm btn-ghost">Refresh</button>
+    </div><div role="status" style="font-size:.82rem"></div>`;
+  // Each selection owns a separate result element, so a slow response for a
+  // previous client cannot replace the current client's times.
+  const result = panel.querySelector('[role="status"]');
+  const refresh = panel.querySelector('button');
+  async function load() {
+    refresh.disabled = true;
+    result.textContent = 'Loading availability…';
+    try {
+      const { days } = await window.api.coachAvailabilityGet(clientId);
+      result.innerHTML = Sessions.availabilityHtml(days);
+    } catch (error) {
+      result.textContent = error.message || 'Could not load availability. Try refreshing.';
+    } finally {
+      refresh.disabled = false;
+    }
+  }
+  refresh.onclick = load;
+  load();
+};
+
 UI.renderers.sessions = function (el) {
   if (UI.requireClient(el, 'Sessions')) return;
   const c = activeClient();
@@ -31,6 +83,8 @@ UI.renderers.sessions = function (el) {
       <div class="stat-tile"><div class="label">Open Homework</div><div class="value" style="color:${openHw.length ? 'var(--warn)' : 'var(--good)'}">${openHw.length}</div></div>
     </div>
 
+    <section class="card mb" data-client-availability></section>
+
     ${openHw.length ? `<div class="card mb">
       <div class="card-head"><h2>Outstanding Homework</h2></div>
       ${openHw.map(h => `<div class="flex between center" style="padding:.35rem 0;border-bottom:1px solid var(--border-soft)">
@@ -42,6 +96,7 @@ UI.renderers.sessions = function (el) {
 
     ${ss.length ? ss.map(s => Sessions.cardHtml(s)).join('')
       : UI.emptyState('📋', 'No sessions logged', 'Log a coaching session and assign homework to track follow-through.')}`;
+  Sessions.showAvailability(el, c.id);
 };
 
 Sessions.cardHtml = function (s) {

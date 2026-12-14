@@ -46,6 +46,25 @@ export function normalizeAvailabilityDay(input, now = Date.now()) {
   return { day: { date, timeZone, windows: normalized } };
 }
 
+// Older clients submit a single date. A batch shares local clock times, but
+// each date needs its own UTC conversion (including across DST changes).
+export function normalizeAvailability(input, now = Date.now()) {
+  const dates = input?.dates === undefined ? [input?.date] : input.dates;
+  if (!Array.isArray(dates) || !dates.length || dates.length > MAX_DAYS_AHEAD + 1) {
+    return { error: `Choose between 1 and ${MAX_DAYS_AHEAD + 1} dates.` };
+  }
+  const days = [];
+  for (const date of new Set(dates)) {
+    const { day, error } = normalizeAvailabilityDay({ date, windows: input?.windows, timeZone: input?.timeZone }, now);
+    if (error) {
+      const label = dates.length > 1 && typeof date === "string" && DATE.test(date) ? `${date} — ` : "";
+      return { error: label + error };
+    }
+    days.push(day);
+  }
+  return { days };
+}
+
 function upcomingDays(days, now) {
   return (days || []).filter(day => day.windows.some(window => window.endAt > now));
 }
@@ -55,16 +74,17 @@ export async function readAvailability(clientId, now = Date.now(), store = avail
   return upcomingDays(days, now);
 }
 
-export async function saveAvailability(clientId, day, now = Date.now(), store = availabilityStore()) {
+export async function saveAvailability(clientId, changes, now = Date.now(), store = availabilityStore()) {
   const key = keyFor(clientId);
+  const days = Array.isArray(changes) ? changes : [changes];
+  const selected = new Set(days.map(day => day.date));
   for (let attempt = 0; attempt < 4; attempt++) {
     const record = await store.getWithMetadata(key, { type: "json" });
-    const others = upcomingDays(record?.data, now).filter(item => item.date !== day.date);
-    if (day.windows.some(window => window.endAt > now)) others.push(day);
-    others.sort((a, b) => a.date.localeCompare(b.date));
+    const remaining = upcomingDays(record?.data, now).filter(item => !selected.has(item.date));
+    const updated = remaining.concat(upcomingDays(days, now)).sort((a, b) => a.date.localeCompare(b.date));
 
     const condition = record?.etag ? { onlyIfMatch: record.etag } : { onlyIfNew: true };
-    if ((await store.setJSON(key, others, condition)).modified) return others;
+    if ((await store.setJSON(key, updated, condition)).modified) return updated;
   }
   return null;
 }

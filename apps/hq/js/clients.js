@@ -547,6 +547,8 @@ UI.renderers.dashboard = function (el) {
       <div class="stat-tile"><div class="label">Client Logged</div><div class="value">${clientStats.length + clientLoggedMatches}</div></div>
     </div>
 
+    <section class="card mb" data-client-availability></section>
+
     ${typeof Tracker !== 'undefined' ? Tracker.dashboardHtml(c) : ''}
 
     ${typeof Plans !== 'undefined' ? Plans.dashboardHtml(c) : ''}
@@ -649,6 +651,7 @@ UI.renderers.dashboard = function (el) {
       <div class="card-head"><h2>Activity Timeline</h2></div>
       ${Timeline.html(c.id, 14)}
     </div>`;
+  Sessions.showAvailability(el, c.id);
 };
 
 

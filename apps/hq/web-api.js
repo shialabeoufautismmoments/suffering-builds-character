@@ -84,6 +84,7 @@
       return true;
     },
     coachWorkspaceGet: () => authedFetch('/api/coach-workspace'),
+    coachAvailabilityGet: clientId => authedFetch(`/api/coach-availability?clientId=${encodeURIComponent(clientId)}`),
     coachWorkspacePut: payload => authedFetch('/api/coach-workspace', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },

@@ -155,9 +155,14 @@ Business.scheduleEdit = function (id, presetDate) {
       <label class="field"><span>Time</span><input id="sc-time" type="time" value="${f('time')}"></label>
       ${s ? '' : '<label class="field"><span>Repeat weekly (x weeks)</span><input id="sc-repeat" type="number" value="1" min="1"></label>'}
     </div>
+    <section class="card mb" data-client-availability></section>
     <label class="field"><span>Notes</span><textarea id="sc-notes" placeholder="Focus for the session...">${f('notes')}</textarea></label>
     <div class="modal-foot"><button class="btn btn-ghost" onclick="UI.closeModal()">Cancel</button>
       <button class="btn btn-primary" onclick="Business.scheduleSave('${id || ''}')">${s ? 'Save' : 'Schedule'}</button></div>`);
+  const picker = document.getElementById('sc-client');
+  const showAvailability = () => Sessions.showAvailability(document.getElementById('modal'), picker.value);
+  picker.onchange = showAvailability;
+  showAvailability();
 };
 Business.scheduleSave = function (id) {
   const data = { clientId: document.getElementById('sc-client').value, date: document.getElementById('sc-date').value || UI.today(), time: document.getElementById('sc-time').value, notes: document.getElementById('sc-notes').value.trim() };
