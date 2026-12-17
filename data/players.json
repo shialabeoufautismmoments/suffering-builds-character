@@ -28,14 +28,14 @@
       "bio": "Top 500 consistent widowmaker, champ support.",
       "joined": "2026-08-23",
       "accent": "#ffb900",
-      "name": "EOO",
+      "name": "Ash",
       "rank": "Champion 4",
-      "photo": "https://cdn.discordapp.com/avatars/629642053411799067/0847eaff35074e2827bbe9fdd2743f9a.png?size=4096",
+      "photo": "https://cdn.discordapp.com/avatars/1561069728649191465/def6c9f176a90b61ebaa186a183ac125.jpg?size=4096",
       "game": "Overwatch",
       "role": "Macro Coach",
       "country": "GB",
       "isStaff": true,
-      "id": "eoo"
+      "id": "ash"
     },
     {
       "bio": "Santana is known for playing on Team Mexico in the Overwatch World Cup 2026, and being an extremely well rounded tank player.",
@@ -99,17 +99,17 @@
   ],
   "coachingDuos": [
     {
-      "firstCoachId": "psev",
       "secondCoachId": "eoo",
+      "enabled": true,
+      "ctaLabel": "Apply for Duo Coaching",
+      "firstCoachId": "psev",
+      "price": "$60 USD / hour",
       "name": "Mechanics + Macro Duo",
+      "featured": true,
       "tagline": "Two coaching perspectives, one coordinated development plan.",
       "description": "Work with psev and EOO together to connect mechanics, positioning, decision-making, and execution instead of training each skill in isolation.",
-      "price": "$60 USD / hour",
       "features": "Mechanics and aim development\nMacro, positioning, and decision-making\nCoordinated feedback from both coaches",
-      "ctaLabel": "Apply for Duo Coaching",
-      "ctaUrl": "index.html?service=duo#coaching-intake",
-      "featured": true,
-      "enabled": true
+      "ctaUrl": "index.html?service=duo#coaching-intake"
     }
   ]
 }
