@@ -91,6 +91,10 @@
       body: JSON.stringify(payload || {}),
     }),
     coachLeadsGet: () => authedFetch('/api/coach-leads'),
+    coachingOpenings: () => authedFetch('/api/coaching-openings'),
+    publishOpenings: data => authedFetch('/api/coaching-openings', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
+    }),
     coachLeadsPost: payload => authedFetch('/api/coach-leads', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

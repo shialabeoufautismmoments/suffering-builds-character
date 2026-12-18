@@ -114,7 +114,6 @@ function renderHomeDuo(duo) {
   const ctaUrl = duo.ctaUrl || "index.html?service=duo#coaching-intake";
   section.hidden = false;
   container.innerHTML = `<article class="coaching-duo-card home-featured-duo">
-    <div class="coaching-duo-kicker">FEATURED COACHING DUO</div>
     <h3 class="coaching-duo-title">${duo.name || `${duo.first.name} + ${duo.second.name}`}</h3>
     ${duo.tagline ? `<p class="coaching-duo-tagline">${duo.tagline}</p>` : ""}
     <div class="coaching-duo-members">
@@ -123,7 +122,6 @@ function renderHomeDuo(duo) {
       ${homeDuoMemberHtml(duo.second)}
     </div>
     ${duo.price ? `<div class="coaching-duo-price">${duo.price}</div>` : ""}
-    ${duo.description ? `<p class="coaching-duo-description">${duo.description}</p>` : ""}
     ${homeFeaturesHtml(duo.features)}
     <div class="coaching-duo-actions"><a class="hero-button" href="${ctaUrl}">${duo.ctaLabel || "Apply for Duo Coaching"}</a></div>
   </article>`;
@@ -149,6 +147,17 @@ async function renderHomeContent() {
 
   renderHomeProof(spotlightsData, testimonialsData);
   renderHomeDuo(resolveFeaturedDuo(playersData, testimonialsData));
+  for (const image of document.querySelectorAll('.home-result-card img, .home-featured-duo img')) {
+    const fallback = () => {
+      if (!image.classList.contains('player-avatar')) return image.remove();
+      const badge = document.createElement('div');
+      badge.className = 'player-avatar';
+      badge.textContent = homeInitials(image.alt);
+      image.replaceWith(badge);
+    };
+    if (image.complete && !image.naturalWidth) fallback();
+    else image.addEventListener('error', fallback, { once: true });
+  }
 }
 
 const overwatchCatalog = import("../apps/shared/overwatch-catalog.mjs")
@@ -325,7 +334,10 @@ function setupCoachingIntake(site, overwatch) {
     if (hero.value) active.heroes.set(hero.value, hero.selectedOptions[0].label);
     renderHeroPicks();
   });
+  const requestedGame = params.get("game");
+  if (requestedGame && drafts.has(requestedGame)) game.value = requestedGame;
   syncGameFields();
+  window.CoachingPages?.updateStatus();
 
   form.querySelectorAll("input, select, textarea").forEach(field => {
     field.addEventListener("blur", () => validateField(field));
@@ -376,6 +388,7 @@ function setupCoachingIntake(site, overwatch) {
       const result = await response.json().catch(() => ({}));
       if (!response.ok || result.ok !== true) throw new Error(result.error || "Your application could not be sent right now.");
       form.reset();
+      window.CoachingPages?.updateStatus();
       active = null;
       for (const draft of drafts.values()) {
         draft.rank = "";

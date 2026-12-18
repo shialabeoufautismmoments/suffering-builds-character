@@ -3,29 +3,30 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hone</title>
+  <title>HONE | Competitive gaming coaching</title>
   <meta name="description" content="HONE your skills. Suffering Builds Character." />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="Suffering Builds Character" />
-  <meta property="og:title" content="Suffering Builds Character" />
+  <meta property="og:title" content="HONE | Competitive gaming coaching" />
   <meta property="og:description" content="HONE your skills. Suffering Builds Character." />
   <meta property="og:image" content="assets/logo.svg" />
   <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="Suffering Builds Character" />
+  <meta name="twitter:title" content="HONE | Competitive gaming coaching" />
   <meta name="twitter:description" content="HONE your skills. Suffering Builds Character." />
   <meta name="twitter:image" content="assets/logo.svg" />
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
+  <link rel="preload" href="assets/fonts/anton.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/coaching-home.css" />
 </head>
-<body data-page="home">
+<body data-page="home" class="hone">
   <header class="site-header">
     <img src="assets/logo.svg" alt="Hone logo" data-site-logo />
     <div class="titles">
-      <a href="index.html"><h1 data-site-name>Hone</h1></a>
-      <p class="tagline" data-site-tagline>Sharpen your edge.</p>
+      <a href="index.html" class="brand" data-site-name>Hone</a>
     </div>
     <button class="nav-toggle" id="nav-toggle" aria-label="Toggle menu" aria-expanded="false">&#9776;</button>
     <nav class="site-nav" id="site-nav"></nav>
@@ -39,17 +40,46 @@
   </header>
 
   <main>
-    <section class="hero">
-      <div class="hero-content">
-        <h2 class="hero-heading" data-page-heading>Welcome to Hone</h2>
-        <p class="hero-intro page-intro" data-page-intro></p>
-        <div class="hero-actions">
-          <a class="hero-button" href="#coaching-intake">Find My Coaching Fit</a>
-          <a class="hero-button hero-button-secondary" href="coaching.html">Explore Coaching</a>
-        </div>
+    <section class="mast" data-art="banner">
+      <p class="overline">Competitive gaming coaching</p>
+      <h1 data-page-heading>Hone your <em>skills.</em></h1>
+      <p class="intro" data-page-intro>Get personal feedback on your matches and a practice plan built around the fights you want to win.</p>
+      <div class="hero-actions">
+        <a class="hero-button" href="#coaching-intake">Apply for coaching <span aria-hidden="true">↗︎</span></a>
+        <a class="hero-button hero-button-secondary" href="how-it-works.html">How it works</a>
       </div>
-      <div class="hero-visual">
-        <img src="assets/logo.svg" alt="Hone logo" class="hero-logo" data-site-logo />
+    </section>
+
+    <section class="home-section games" id="games" aria-labelledby="games-heading">
+      <div class="line-heading">
+        <h2 id="games-heading">Choose your game</h2>
+        <a href="coaching-guide.html">Compare coaching <span aria-hidden="true">→</span></a>
+      </div>
+      <div class="game-grid">
+        <a class="game-card" data-art="overwatch" href="overwatch-coaching.html">
+          <span class="card-top">01 <span aria-hidden="true">↗︎</span></span>
+          <h3>Overwatch</h3>
+          <p>Hero matchups, positioning and fight timing</p>
+          <span class="opening" data-availability="Overwatch">Ask about availability</span>
+        </a>
+        <a class="game-card" data-art="deadlock" href="deadlock-coaching.html">
+          <span class="card-top">02 <span aria-hidden="true">↗︎</span></span>
+          <h3>Deadlock</h3>
+          <p>Lane control, item choices and rotations</p>
+          <span class="opening" data-availability="Deadlock">Ask about availability</span>
+        </a>
+        <a class="game-card" data-art="valorant" href="valorant-coaching.html">
+          <span class="card-top">03 <span aria-hidden="true">↗︎</span></span>
+          <h3>Valorant</h3>
+          <p>Crosshair placement, peeks and utility</p>
+          <span class="opening" data-availability="Valorant">Ask about availability</span>
+        </a>
+        <a class="game-card" data-art="apex" href="apex-legends-coaching.html">
+          <span class="card-top">04 <span aria-hidden="true">↗︎</span></span>
+          <h3>Apex Legends</h3>
+          <p>Tracking, squad spacing and zone rotations</p>
+          <span class="opening" data-availability="Apex Legends">Ask about availability</span>
+        </a>
       </div>
     </section>
 
@@ -100,6 +130,7 @@
                 <option value="Other">Other</option>
               </select>
               <small class="field-error" id="error-game"></small>
+              <small id="application-opening" hidden></small>
             </label>
             <div>
               <label for="coaching-rank"><span>Current rank</span></label>
@@ -190,6 +221,7 @@
   <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/site.js"></script>
+  <script src="js/coaching-pages.js"></script>
   <script src="apps/shared/deadlock-catalog.js"></script>
   <script src="apps/shared/valorant-catalog.js"></script>
   <script src="apps/shared/apex-catalog.js"></script>

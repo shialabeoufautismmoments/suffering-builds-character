@@ -61,7 +61,10 @@ UI.renderers.waitlist = function (el) {
   el.innerHTML = `
     <div class="page-head">
       <div><div class="kicker">COACHING PIPELINE</div><h1>Leads</h1><div class="sub">Every website application is saved here before Discord is notified.</div></div>
-      <button class="btn btn-primary" onclick="Waitlist.edit()">+ Add lead</button>
+      <div class="flex gap-sm wrap">
+        ${window.api?.coachingOpenings ? '<button class="btn" onclick="Waitlist.openings()">Public availability</button>' : ''}
+        <button class="btn btn-primary" onclick="Waitlist.edit()">+ Add lead</button>
+      </div>
     </div>
     <div class="lead-stats">
       ${['New', 'Contacted', 'Qualified', 'Booked'].map(status => `<button class="lead-stat ${Waitlist.filter === status ? 'active' : ''}" onclick="Waitlist.setFilter('${status}')"><span>${UI.escape(status)}</span><b>${count(status)}</b></button>`).join('')}
@@ -76,6 +79,56 @@ UI.renderers.waitlist = function (el) {
   if (Waitlist.focusId) {
     const targetId = Waitlist.focusId;
     setTimeout(() => document.querySelector(`[data-lead-id="${CSS.escape(targetId)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
+  }
+};
+
+Waitlist.openings = async function () {
+  UI.modal('<div id="opening-editor">Loading public availability…</div>');
+  const editor = document.getElementById('opening-editor');
+  try {
+    const { games, coaches, entries, version } = await window.api.coachingOpenings();
+    if (!editor.isConnected) return;
+    editor.innerHTML = `
+      <div class="modal-head"><h2>Public availability</h2><button class="close-x" aria-label="Close" onclick="UI.closeModal()">&times;</button></div>
+      <p class="muted mb">Choose which coaches appear on each game page. Leave all coaches unlisted to show “Ask about availability”. Changes appear on the site within a minute.</p>
+      ${games.map((game, i) => `<h3>${UI.escape(game)}</h3><div class="row">${coaches.map((coach, j) => {
+        const current = entries.find(e => e.game === game && e.coach === coach.id)?.status;
+        return `<label class="field"><span>${UI.escape(coach.name)}</span>
+          <select data-game="${i}" data-coach="${j}">
+            <option value="">Unlisted</option>
+            <option value="open" ${current === 'open' ? 'selected' : ''}>Accepting clients</option>
+            <option value="waitlist" ${current === 'waitlist' ? 'selected' : ''}>Waitlist only</option>
+          </select></label>`;
+      }).join('')}</div>`).join('')}
+      <p role="alert"></p>
+      <div class="modal-foot"><button class="btn" onclick="UI.closeModal()">Cancel</button>
+      <button class="btn btn-primary" id="publish-openings">Publish availability</button></div>`;
+    const button = editor.querySelector('#publish-openings');
+    button.onclick = async () => {
+      const selects = [...editor.querySelectorAll('select')];
+      const entries = selects.filter(s => s.value).map(s => ({
+        game: games[s.dataset.game], coach: coaches[s.dataset.coach].id, status: s.value,
+      }));
+      button.disabled = true;
+      selects.forEach(s => { s.disabled = true; });
+      try {
+        const result = await window.api.publishOpenings({ entries, version });
+        if (!result.ok) throw new Error(result.error || 'Could not publish availability.');
+        if (editor.isConnected) UI.closeModal();
+        UI.toast('Public availability updated.', 'good');
+      } catch (error) {
+        editor.querySelector('[role="alert"]').textContent = error.message;
+        button.disabled = false;
+        selects.forEach(s => { s.disabled = false; });
+      }
+    };
+  } catch (error) {
+    editor.textContent = error.message;
+    const close = document.createElement('button');
+    close.className = 'btn';
+    close.textContent = 'Close';
+    close.onclick = UI.closeModal;
+    editor.append(close);
   }
 };
 

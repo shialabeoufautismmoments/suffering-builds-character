@@ -470,6 +470,11 @@ collections:
                 fields:
                   - { label: "Heading", name: "heading", widget: "string" }
                   - { label: "Intro text", name: "intro", widget: "text", required: false, hint: "Shown as the hero welcome text on the homepage." }
+                  - { label: "Homepage banner", name: "banner", widget: "image", required: false, hint: "Wide image, ideally 2000 × 800. The headline sits over the center. Clear to use the plain background." }
+                  - { label: "Overwatch artwork", name: "overwatch", widget: "image", required: false, hint: "Used on the card and game page. Landscape, with the subject near the center." }
+                  - { label: "Deadlock artwork", name: "deadlock", widget: "image", required: false }
+                  - { label: "Valorant artwork", name: "valorant", widget: "image", required: false }
+                  - { label: "Apex Legends artwork", name: "apex", widget: "image", required: false }
               - label: "Roster Page"
                 name: "roster"
                 widget: "object"

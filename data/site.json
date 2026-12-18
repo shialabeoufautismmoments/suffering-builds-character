@@ -58,8 +58,8 @@
       "intro": ""
     },
     "home": {
-      "heading": "Welcome to HONE",
-      "intro": "A group built on improvement and bridging the gap between trainers and the game."
+      "heading": "Hone your skills.",
+      "intro": "Get personal feedback on your matches and a practice plan built around the fights you want to win."
     },
     "spotlights": {
       "heading": "Results Library",
@@ -134,6 +134,13 @@
       "path": "apps/client/",
       "enabled": true,
       "parents": ""
+    },
+    {
+      "id": "games",
+      "label": "Choose a Game",
+      "path": "index.html#games",
+      "enabled": true,
+      "parents": "coaching"
     },
     {
       "id": "how-it-works",
