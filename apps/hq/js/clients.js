@@ -294,7 +294,7 @@ Clients.edit = function (id) {
       </label>
       <label class="field"><span>Game</span>
         <select id="c-game">
-          ${['Overwatch 2', 'Valorant', 'Apex Legends', 'CS2', 'The Finals', 'Other'].map(g =>
+          ${['Overwatch 2', 'Deadlock', 'Valorant', 'Apex Legends', 'CS2', 'The Finals', 'Other'].map(g =>
             `<option ${c && c.game === g ? 'selected' : ''}>${g}</option>`).join('')}
         </select></label>
       <label class="field"><span>Rank / Division</span><input id="c-rank" value="${f('rank')}" placeholder="e.g. Diamond 3"></label>
