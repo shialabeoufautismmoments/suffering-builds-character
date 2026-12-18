@@ -4,23 +4,19 @@
   "reviewTitle": "What we’ll review",
   "topics": [
     {
-      "title": "Hero matchups",
-      "description": "Pick one matchup that keeps costing you fights. Review the range, cover and cooldowns that give your hero an advantage."
+      "title": "Diagnosis",
+      "description": "We review codes and VODs of the player to determine weaknesses and strengths."
     },
     {
-      "title": "Positioning",
-      "description": "Pause before first contact. Can your supports see you? Where can you move if the other team pushes?"
-    },
-    {
-      "title": "Fight timing",
-      "description": "Compare your first few seconds of pressure with your tank’s entry. Find the moment when your play would have forced a second decision."
+      "title": "Development",
+      "description": "We work with the player to develop their skills and work on weaknesses while maintaining strengths."
     }
   ],
   "availabilityTitle": "Coach availability",
   "followUp": "Share your time zone and preferred hours in the application. We’ll follow up on Discord {responseTime}.",
   "bringTitle": "What to bring",
   "bring": "Your hero pool, current rank and a match where a fight felt hard to read. A replay link is optional.",
-  "practiceTitle": "Try this in your next review",
-  "practice": "On your next replay, pause at each death and rewind five seconds. Name the piece of cover you could have reached without spending a cooldown.",
+  "practiceTitle": "Still struggling?",
+  "practice": "HONE has coaches available at all times to answer your questions and help with concerns.",
   "resultsTitle": "Player results"
 }
