@@ -6,9 +6,12 @@ import coaching from "../../data/testimonials.json" with { type: "json" };
 // Only public coach profiles and explicitly published statuses belong here.
 // Do not read client availability, private HQ accounts or booking calendars.
 const games = ["Overwatch", "Deadlock", "Valorant", "Apex Legends"];
-const coaches = roster.players.filter(player => coaching.coaches.some(coach =>
-  coach.enabled !== false && coach.playerId === player.id
-)).map(({ id, name }) => ({ id, name }));
+export function availabilityCoaches(players, listings) {
+  const enabled = new Set(listings.filter(coach => coach.enabled !== false).map(coach => coach.playerId));
+  return players.filter(player => player.includeInAvailability === true || enabled.has(player.id))
+    .map(({ id, name }) => ({ id, name }));
+}
+const coaches = availabilityCoaches(roster.players, coaching.coaches);
 const key = "openings-v1";
 const json = (value, status = 200) => Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
 

@@ -48,6 +48,7 @@
       "role": "Coach",
       "country": "SE",
       "isStaff": true,
+      "includeInAvailability": true,
       "id": "effort"
     },
     {

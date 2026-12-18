@@ -25,6 +25,7 @@ collections:
               - { label: "Rank", name: "rank", widget: "string" }
               - { label: "Country Code", name: "country", widget: "string", required: false, hint: "2-letter ISO code (e.g. US, GB, KR, BR) — shows a flag next to the name. Leave blank for no flag." }
               - { label: "Staff Member?", name: "isStaff", widget: "boolean", default: false, hint: "Check to include this player on the Staff page." }
+              - { label: "Include in HQ availability", name: "includeInAvailability", widget: "boolean", required: false, default: false, hint: "Lets coaches publish availability for this member under Leads → Public availability without adding a booking card. Enabled booking cards are included automatically." }
               - { label: "Joined", name: "joined", widget: "datetime", date_format: "YYYY-MM-DD", time_format: false, format: "YYYY-MM-DD" }
               - { label: "Accent Color", name: "accent", widget: "color" }
               - { label: "Photo", name: "photo", widget: "image", required: false, hint: "Optional. Falls back to initials avatar if left blank." }

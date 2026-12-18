@@ -1,13 +1,26 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { setEnvironmentContext } from "@netlify/blobs";
-import openings from "../netlify/functions/coaching-openings.mjs";
+import openings, { availabilityCoaches } from "../netlify/functions/coaching-openings.mjs";
 import { createSession } from "../netlify/lib/coach-auth.mjs";
 
 const request = (body, token) => new Request("https://example.org/api/coaching-openings", {
   method: body ? "PUT" : "GET",
   headers: token ? { Authorization: "Bearer " + token } : {},
   body: body ? JSON.stringify(body) : undefined
+});
+
+test("availability includes opted-in members and enabled bookings once, without listing every staff member", () => {
+  const roster = [
+    { id: "effort", name: "Eff0rt", role: "Coach", includeInAvailability: true },
+    { id: "staff", name: "Staff", isStaff: true },
+    { id: "bookable", name: "Coach" },
+    { id: "disabled", name: "Former coach" },
+  ];
+  const listings = [{ playerId: "bookable" }, { playerId: "disabled", enabled: false }];
+  const expected = [{ id: "effort", name: "Eff0rt" }, { id: "bookable", name: "Coach" }];
+  assert.deepEqual(availabilityCoaches(roster, listings), expected);
+  assert.deepEqual(availabilityCoaches(roster, [...listings, { playerId: "effort" }]), expected);
 });
 
 test("only HQ can publish availability and public reads expose only public profile fields", async t => {
