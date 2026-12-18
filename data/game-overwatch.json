@@ -1,0 +1,26 @@
+{
+  "heading": "Overwatch coaching",
+  "intro": "Learn when to take an angle, when to use a cooldown and when to give up space so your team can fight together.",
+  "reviewTitle": "What we’ll review",
+  "topics": [
+    {
+      "title": "Hero matchups",
+      "description": "Pick one matchup that keeps costing you fights. Review the range, cover and cooldowns that give your hero an advantage."
+    },
+    {
+      "title": "Positioning",
+      "description": "Pause before first contact. Can your supports see you? Where can you move if the other team pushes?"
+    },
+    {
+      "title": "Fight timing",
+      "description": "Compare your first few seconds of pressure with your tank’s entry. Find the moment when your play would have forced a second decision."
+    }
+  ],
+  "availabilityTitle": "Coach availability",
+  "followUp": "Share your time zone and preferred hours in the application. We’ll follow up on Discord {responseTime}.",
+  "bringTitle": "What to bring",
+  "bring": "Your hero pool, current rank and a match where a fight felt hard to read. A replay link is optional.",
+  "practiceTitle": "Try this in your next review",
+  "practice": "On your next replay, pause at each death and rewind five seconds. Name the piece of cover you could have reached without spending a cooldown.",
+  "resultsTitle": "Player results"
+}

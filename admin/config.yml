@@ -427,6 +427,45 @@ collections:
               - { label: "Notes", name: "notes", widget: "text", required: false, hint: "Shown on this book's own Notes page. Separate paragraphs with a blank line. Leave blank to hide the Notes link on the card." }
               - { label: "Enabled", name: "enabled", widget: "boolean", default: true, hint: "Uncheck to hide this book without deleting it." }
 
+  - name: "game_pages"
+    label: "Game Pages"
+    files:
+      - file: "data/game-overwatch.json"
+        name: "overwatch"
+        label: "Overwatch"
+        fields: &game_page_fields
+          - { label: "Headline", name: "heading", widget: "string" }
+          - { label: "Introduction", name: "intro", widget: "text" }
+          - { label: "Review section heading", name: "reviewTitle", widget: "string" }
+          - label: "Review topics"
+            name: "topics"
+            widget: "list"
+            min: 1
+            max: 8
+            summary: "{{fields.title}}"
+            fields:
+              - { label: "Topic", name: "title", widget: "string" }
+              - { label: "Description", name: "description", widget: "text" }
+          - { label: "Availability heading", name: "availabilityTitle", widget: "string", hint: "Coach names and openings are managed in Coach HQ." }
+          - { label: "Follow-up instructions", name: "followUp", widget: "text", hint: "Use {responseTime} for the coaching reply time from Global Settings." }
+          - { label: "Preparation heading", name: "bringTitle", widget: "string" }
+          - { label: "What to bring", name: "bring", widget: "text" }
+          - { label: "Practice heading", name: "practiceTitle", widget: "string" }
+          - { label: "Practice exercise", name: "practice", widget: "text" }
+          - { label: "Player results heading", name: "resultsTitle", widget: "string", hint: "Matching public player results appear automatically." }
+      - file: "data/game-deadlock.json"
+        name: "deadlock"
+        label: "Deadlock"
+        fields: *game_page_fields
+      - file: "data/game-valorant.json"
+        name: "valorant"
+        label: "Valorant"
+        fields: *game_page_fields
+      - file: "data/game-apex.json"
+        name: "apex"
+        label: "Apex Legends"
+        fields: *game_page_fields
+
   - name: "settings"
     label: "Site Settings"
     files:

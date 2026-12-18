@@ -3,12 +3,30 @@ const CoachingPages = (() => {
   let openings;
   let loading = false;
 
+  function updateCoachPicker(game) {
+    const picker = document.getElementById('coaching-coach');
+    if (!picker) return;
+    const choices = openings?.coaches.filter(c => openings.entries.some(entry =>
+      entry.game === game && entry.coach === c.id && entry.status === 'open')) || [];
+    const selected = picker.dataset.game === game ? picker.value : '';
+    picker.dataset.game = game;
+    if (picker.options.length !== choices.length + 1 || choices.some(({ id, name }, i) =>
+      picker.options[i + 1].value !== id || picker.options[i + 1].text !== name)) {
+      picker.replaceChildren(new Option('Help me choose', ''), ...choices.map(c => new Option(c.name, c.id)));
+    }
+    picker.disabled = !choices.length;
+    document.getElementById('coaching-coach-field').hidden = picker.disabled;
+    picker.value = choices.some(c => c.id === selected) ? selected : '';
+    if (selected && !picker.value) picker.form.dispatchEvent(new Event('coach-unavailable'));
+  }
+
   function updateStatus() {
     const field = document.getElementById('application-opening');
     if (field) {
       const game = document.getElementById('coaching-game').value;
       field.hidden = !document.querySelector(`.game-card [data-availability="${CSS.escape(game)}"]`);
       field.dataset.availability = game;
+      updateCoachPicker(game);
     }
     for (const element of document.querySelectorAll('[data-availability]')) {
       const entries = openings?.entries.filter(item => item.game === element.dataset.availability) || [];
@@ -79,6 +97,47 @@ const CoachingPages = (() => {
     } catch { /* Results are optional. */ }
   }
 
+  async function loadGameCopy(site) {
+    const mast = document.querySelector('.game-mast');
+    try {
+      const response = await fetch('data/game-' + mast.dataset.art + '.json', { cache: 'no-store' });
+      if (!response.ok) return;
+      const copy = await response.json();
+      const text = value => typeof value === 'string' ? value.trim() : '';
+      const fields = {
+        intro: '.game-mast .intro', reviewTitle: '.game-detail section h2',
+        availabilityTitle: '.open-panel h2', bringTitle: '.open-panel h3',
+        bring: '.open-panel h3 + p', practiceTitle: '.practice h2',
+        practice: '.practice p', resultsTitle: '.game-results h2',
+      };
+      for (const [key, selector] of Object.entries(fields)) {
+        if (text(copy[key])) document.querySelector(selector).textContent = text(copy[key]);
+      }
+      if (text(copy.heading)) {
+        const words = copy.heading.trim().split(/\s+/);
+        const accent = document.createElement('em');
+        accent.textContent = words.pop();
+        mast.querySelector('h1').replaceChildren(words.join(' ') + ' ', accent);
+      }
+      if (text(copy.followUp)) {
+        const replyTime = site?.coachingResponseTime || document.querySelector('[data-response-time]').textContent;
+        document.querySelector('.open-panel p').textContent = copy.followUp.replaceAll('{responseTime}', () => replyTime);
+      }
+      const rows = [...document.querySelectorAll('.focus-row')];
+      const topics = Array.isArray(copy.topics) ? copy.topics.filter(t => text(t?.title) && text(t.description)) : [];
+      if (!topics.length) return;
+      const replacements = topics.map((topic, index) => {
+        const row = rows[0].cloneNode(true);
+        row.querySelector('span').textContent = String(index + 1).padStart(2, '0');
+        row.querySelector('h3').textContent = topic.title;
+        row.querySelector('p').textContent = topic.description;
+        return row;
+      });
+      rows[0].before(...replacements);
+      rows.forEach(row => row.remove());
+    } catch { /* Keep the original game page when published copy is unavailable. */ }
+  }
+
   document.addEventListener('DOMContentLoaded', async () => {
     const { site } = await window.__siteDataPromise;
     const game = document.body.dataset.game;
@@ -105,6 +164,7 @@ const CoachingPages = (() => {
     }
     if (game) {
       if (site?.coachingResponseTime) document.querySelector('[data-response-time]').textContent = site.coachingResponseTime;
+      loadGameCopy(site);
       if (!isPageDisabled(site, 'spotlights')) showResults(game);
       document.querySelector('.site-nav a[href="coaching.html"]')?.classList.add('active');
     }
@@ -121,6 +181,6 @@ const CoachingPages = (() => {
     document.addEventListener('visibilitychange', refresh);
     window.addEventListener('pageshow', event => { if (event.persisted) refresh(); });
   });
-  return { updateStatus };
+  return { updateStatus, refresh };
 })();
 window.CoachingPages = CoachingPages;

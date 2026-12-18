@@ -50,6 +50,10 @@ export async function createCoachingLead(input = {}) {
   const record = {
     id,
     ...leadFields(input),
+    ...(input.preferredCoachId ? {
+      preferredCoachId: oneLine(input.preferredCoachId, 80),
+      preferredCoachName: oneLine(input.preferredCoachName, 80),
+    } : {}),
     status: LEAD_STATUSES.includes(requestedStatus) ? requestedStatus : "New",
     source: oneLine(input.source, 30) || "website",
     acceptedPolicies: input.acceptedPolicies && typeof input.acceptedPolicies === "object"

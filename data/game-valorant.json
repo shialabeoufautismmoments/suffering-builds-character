@@ -1,0 +1,26 @@
+{
+  "heading": "Valorant coaching",
+  "intro": "Review the moments before contact. Improve how you clear angles, coordinate utility and put yourself in position to trade.",
+  "reviewTitle": "What we’ll review",
+  "topics": [
+    {
+      "title": "Crosshair placement",
+      "description": "Trace the first opponent you see each round. Check the height of your crosshair and how far you held it from the corner."
+    },
+    {
+      "title": "Peeking and movement",
+      "description": "Break down a lost duel frame by frame. Check when you stopped, how many angles you exposed and where your first shot went."
+    },
+    {
+      "title": "Utility and trades",
+      "description": "Compare when your utility landed with when your team made contact. Look for a shorter gap between an entry and the trade."
+    }
+  ],
+  "availabilityTitle": "Coach availability",
+  "followUp": "Share your time zone and preferred hours in the application. We’ll follow up on Discord {responseTime}.",
+  "bringTitle": "What to bring",
+  "bring": "Your agents, current rank and a round you want to understand. A recording from your point of view is helpful.",
+  "practiceTitle": "Try this in your next review",
+  "practice": "Review five first contacts on one map. Before each opponent appears, predict where their head will be. Compare your prediction with your crosshair when they appear.",
+  "resultsTitle": "Player results"
+}

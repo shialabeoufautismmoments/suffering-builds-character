@@ -1,0 +1,26 @@
+{
+  "heading": "Apex Legends coaching",
+  "intro": "Keep your aim steady through strafes, take fights your squad can support and plan a safer route into the next ring.",
+  "reviewTitle": "What we’ll review",
+  "topics": [
+    {
+      "title": "Tracking",
+      "description": "Review how your crosshair responds when an enemy changes direction. Separate corrections caused by your own movement from the ones caused by theirs."
+    },
+    {
+      "title": "Squad spacing",
+      "description": "Check the lines of sight between teammates when you take damage. Identify the last position where your squad could cover your retreat."
+    },
+    {
+      "title": "Rotations",
+      "description": "Compare routes into zone. Account for cover, high ground and the time another squad would need to join your fight."
+    }
+  ],
+  "availabilityTitle": "Coach availability",
+  "followUp": "Share your time zone and preferred hours in the application. We’ll follow up on Discord {responseTime}.",
+  "bringTitle": "What to bring",
+  "bring": "Your Legends, current rank and a fight where your squad lost the advantage. Include your input device if you want aim feedback.",
+  "practiceTitle": "Try this in your next review",
+  "practice": "Pause before committing to your next push. Identify the closest cover, the teammate who can trade for you and one route out if another squad arrives.",
+  "resultsTitle": "Player results"
+}

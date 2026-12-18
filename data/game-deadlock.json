@@ -1,0 +1,26 @@
+{
+  "heading": "Deadlock coaching",
+  "intro": "Find where you lose lane pressure and how to turn a strong start into better rotations, item timings and objective fights.",
+  "reviewTitle": "What we’ll review",
+  "topics": [
+    {
+      "title": "Laning",
+      "description": "Review how you trade damage while securing and denying souls. Notice when chasing a hit costs you a last hit or leaves you exposed."
+    },
+    {
+      "title": "Item choices",
+      "description": "Compare your first purchases with the pressure in your lane. Decide when an early defensive item would buy more time to farm."
+    },
+    {
+      "title": "Rotations",
+      "description": "Look at the wave and the next vulnerable objective before leaving lane. Weigh the likely gain against what your team gives up."
+    }
+  ],
+  "availabilityTitle": "Coach availability",
+  "followUp": "Share your time zone and preferred hours in the application. We’ll follow up on Discord {responseTime}.",
+  "bringTitle": "What to bring",
+  "bring": "Your usual heroes, current rank and one situation where you’re unsure whether to farm, push or join a fight.",
+  "practiceTitle": "Try this in your next review",
+  "practice": "Watch the first time you leave lane. Note your wave position, what you expected to gain and what happened to your guardian while you were away.",
+  "resultsTitle": "Player results"
+}

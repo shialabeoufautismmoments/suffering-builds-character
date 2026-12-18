@@ -1,4 +1,5 @@
 import { createCoachingLead } from "../lib/coaching-leads.mjs";
+import { readOpenings } from "../lib/coaching-openings.mjs";
 import { recordSiteEvent } from "../lib/site-analytics.mjs";
 
 const json = (body, status = 200) =>
@@ -110,6 +111,22 @@ export default async (request) => {
     return json({ error: "Agree to the privacy, terms, and cancellation policies before sending." }, 400);
   }
 
+  if (input.preferredCoachId) {
+    let openings;
+    try {
+      openings = await readOpenings();
+    } catch {
+      return json({ error: "We couldn't check coach availability. Try again or go back and select Help me choose." }, 503);
+    }
+    const coach = openings.coaches.find(c => c.id === input.preferredCoachId);
+    if (!coach || !openings.entries.some(entry => entry.coach === coach.id &&
+        entry.game === application.game && entry.status === "open")) {
+      return json({ code: "coach_unavailable", error: "Please review your coach preference." }, 409);
+    }
+    application.preferredCoachId = coach.id;
+    application.preferredCoachName = coach.name;
+  }
+
   let lead;
   try {
     lead = await createCoachingLead({
@@ -148,6 +165,7 @@ export default async (request) => {
     { name: "Rank", value: application.rank, inline: true },
     { name: application.game === "Apex Legends" ? "Legends" : application.game === "Valorant" ? "Agents" : "Role / heroes", value: application.role, inline: true },
     { name: "Preferred coaching", value: application.service, inline: true },
+    ...(application.preferredCoachName ? [{ name: "Preferred coach", value: application.preferredCoachName, inline: true }] : []),
     { name: "Availability", value: application.availability, inline: false },
   ];
   if (application.vodUrl) fields.push({ name: "VOD / replay", value: application.vodUrl, inline: false });

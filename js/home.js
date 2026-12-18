@@ -356,6 +356,15 @@ function setupCoachingIntake(site, overwatch) {
 
   showStep(0, false);
 
+  form.addEventListener("coach-unavailable", () => {
+    showStep(0, false);
+    status.className = "coaching-intake-status error";
+    status.setAttribute("role", "alert");
+    status.textContent = "Coach availability changed. Review your choice or continue without a preference.";
+    const picker = form.elements.preferredCoachId;
+    (picker.disabled ? game : picker).focus();
+  });
+
   form.addEventListener("submit", async event => {
     event.preventDefault();
     const invalidStep = panels.findIndex((_, index) => !validatePanel(index, false));
@@ -386,6 +395,12 @@ function setupCoachingIntake(site, overwatch) {
         body: JSON.stringify(payload)
       });
       const result = await response.json().catch(() => ({}));
+      if (result.code === "coach_unavailable") {
+        form.elements.preferredCoachId.value = "";
+        await window.CoachingPages?.refresh();
+        form.dispatchEvent(new Event("coach-unavailable"));
+        return;
+      }
       if (!response.ok || result.ok !== true) throw new Error(result.error || "Your application could not be sent right now.");
       form.reset();
       window.CoachingPages?.updateStatus();

@@ -11,7 +11,7 @@ const application = {
   service: "Individual coaching", availability: "Weekends UTC", goals: "Improve positioning", consent: true,
 };
 
-async function submit(t, settings, { failSave = false, hookStatus = 200, botStatus = 200 } = {}) {
+async function submit(t, settings, { failSave = false, hookStatus = 200, botStatus = 200, preference, entries = [], conflict = false } = {}) {
   const previous = { netlify: globalThis.Netlify, env: process.env, context: globalThis.netlifyBlobsContext };
   t.after(() => {
     globalThis.Netlify = previous.netlify;
@@ -30,6 +30,7 @@ async function submit(t, settings, { failSave = false, hookStatus = 200, botStat
   t.mock.method(globalThis, "fetch", async (url, options) => {
     const { origin, pathname } = new URL(url);
     if (origin === edgeURL) {
+      if (pathname.endsWith("/openings-v1")) return Response.json({ entries }, { headers: { etag: "v1" } });
       if (options.method.toUpperCase() === "PUT") {
         if (failSave && pathname.includes("/lead/")) return new Response(null, { status: 412 });
         blobs.set(pathname, options.body);
@@ -44,9 +45,15 @@ async function submit(t, settings, { failSave = false, hookStatus = 200, botStat
   });
 
   const response = await intake(new Request("https://site.test/api/coaching-intake", {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(application),
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...application, preferredCoachId: preference, preferredCoachName: "Spoof" }),
   }));
   const result = await response.json();
+  if (conflict) {
+    assert.equal(response.status, 409);
+    assert.equal(result.code, "coach_unavailable");
+    assert.equal(blobs.size + calls.length, 0);
+    return;
+  }
   assert.doesNotMatch(JSON.stringify(console.error.mock.calls.map(call => call.arguments.map(String))), /fixture-hook|fixture-bot/);
   assert.equal(response.status, failSave ? 503 : 200);
   if (!failSave) {
@@ -54,17 +61,32 @@ async function submit(t, settings, { failSave = false, hookStatus = 200, botStat
     const key = [...blobs.keys()].find(path => path.endsWith(`/lead/${result.leadId}`));
     assert.ok(key, "The application must be available in Coach HQ");
     assert.equal(JSON.parse(blobs.get(key)).goals, application.goals);
+    const lead = JSON.parse(blobs.get(key));
+    assert.equal(lead.preferredCoachId, preference);
+    assert.equal(lead.preferredCoachName, preference ? "psev" : undefined);
+    assert.equal(lead.assignedCoachId, "");
     for (const call of calls) {
       assert.ok(call.saved.includes(key), "The lead must be saved before contacting Discord");
       assert.equal(call.method, "POST");
       assert.equal(call.auth, call.url === channel ? "Bot fixture-bot" : null);
       const payload = JSON.parse(call.body);
+      assert.equal(payload.embeds[0].fields.find(f => f.name === "Preferred coach")?.value, lead.preferredCoachName);
       assert.deepEqual(payload.allowed_mentions, { parse: [] });
       assert.ok(payload.embeds[0].title.includes(application.name));
       assert.equal(new URL(payload.embeds[0].url).searchParams.get("lead"), result.leadId);
     }
   }
   return { delivered: result.delivered, destinations: calls.map(call => call.url) };
+}
+
+test("an open coach preference reaches HQ and Discord with the published name", async t => {
+  await submit(t, bot, { preference: "psev", entries: [{ game: "Overwatch", coach: "psev", status: "open" }] });
+});
+
+for (const [game, status] of [["Deadlock", "open"], ["Overwatch", "waitlist"]]) {
+  test(`reject preference when coach is only ${status} for ${game}`, async t => {
+    await submit(t, bot, { preference: "psev", entries: [{ game, coach: "psev", status }], conflict: true });
+  });
 }
 
 test("intake uses the explicit bot channel from Netlify.env", async t => {
