@@ -47,7 +47,7 @@
       "game": "Deadlock",
       "role": "Coach",
       "country": "SE",
-      "isStaff": false,
+      "isStaff": true,
       "id": "effort"
     },
     {
