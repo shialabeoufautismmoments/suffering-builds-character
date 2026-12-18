@@ -146,7 +146,7 @@ export default async (request) => {
     { name: "Discord", value: application.discord, inline: true },
     { name: "Game", value: application.game, inline: true },
     { name: "Rank", value: application.rank, inline: true },
-    { name: "Role / heroes", value: application.role, inline: true },
+    { name: application.game === "Valorant" ? "Agents" : "Role / heroes", value: application.role, inline: true },
     { name: "Preferred coaching", value: application.service, inline: true },
     { name: "Availability", value: application.availability, inline: false },
   ];

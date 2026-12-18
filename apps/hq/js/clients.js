@@ -283,17 +283,16 @@ Clients.openArchived = function (id) {
   App.nav('dashboard');
 };
 
-Clients.gameKey = client => Deadlock.isClient(client) ? 'Deadlock'
+Clients.gameKey = client => Deadlock.isClient(client) ? 'Deadlock' : Valorant.isClient(client) ? 'Valorant'
   : Mechanics.isOverwatch(client) ? 'Overwatch 2' : client?.game || 'Overwatch 2';
 
 Clients.changeGame = function (game) {
   const previous = Clients.editingGame;
   Clients.editingGame = game;
-  const deadlock = Deadlock.isClient({ game });
   const rank = document.getElementById('c-rank');
   Clients.draftRanks[previous] = rank.value;
   rank.outerHTML = UI.rankField('c-rank', { game }, Clients.draftRanks[game] ?? '');
-  document.getElementById('c-ow-profile').hidden = deadlock;
+  document.getElementById('c-ow-profile').hidden = !Mechanics.usesOverwatchProfile({ game });
   document.getElementById('c-heroes').innerHTML = Clients.heroEditor();
 };
 
@@ -306,13 +305,13 @@ Clients.heroEditor = function () {
   const options = catalog.heroes.filter(h => !picked.has(Mechanics.heroKey(h.name)));
   const option = h => `<option value="${UI.escape(h.name)}">${UI.escape(h.displayName || h.name)}</option>`;
   const heroOptions = Deadlock.isClient(client) ? options.map(option).join('')
-    : OW_ROLES.map(role => {
+    : Mechanics.rolesFor(client).map(role => {
       const group = options.filter(h => h.role === role);
       return group.length ? `<optgroup label="${role}">${group.map(option).join('')}</optgroup>` : '';
     }).join('');
-  return `<label class="field"><span>Hero pool</span>
+  return `<label class="field"><span>${Valorant.isClient(client) ? 'Agent' : 'Hero'} pool</span>
     <select id="c-add-hero" onchange="Clients.editHero(this.value, 'add')">
-      <option value="">Add a hero…</option>
+      <option value="">Add ${Valorant.isClient(client) ? 'an agent' : 'a hero'}…</option>
       ${heroOptions}
     </select></label>
     ${pool.length ? `<div class="hero-pool mb">${pool.map(h => `
@@ -335,7 +334,6 @@ Clients.editHero = function (name, action) {
 
 Clients.edit = function (id) {
   const c = id ? getClient(id) : null;
-  const deadlock = Deadlock.isClient(c);
   Clients.editingGame = Clients.gameKey(c);
   Clients.draftRanks = { ...c?.savedRanks };
   if (Clients.draftRanks.Overwatch != null) {
@@ -376,7 +374,7 @@ Clients.edit = function (id) {
         <div class="discord-avatar-note">Avatar lookup requires a numeric Discord User ID (or copied user mention). Looked up via Discord's API and saved with this client - nothing else about the account is read.</div>
       </div>
     </div>
-    <div id="c-ow-profile" ${deadlock ? 'hidden' : ''}><div class="row">
+    <div id="c-ow-profile" ${Mechanics.usesOverwatchProfile(c) ? '' : 'hidden'}><div class="row">
       <label class="field"><span>Overwatch profile name</span><input id="c-owName" value="${f('owName')}" placeholder="BattleTag or profile name"></label>
       <label class="field"><span>BattleTag / platform</span><input id="c-owTag" value="${f('owTag')}" placeholder="PC, console, or #1234"></label>
       <label class="field"><span>Overwatch profile URL (optional)</span><input id="c-trackerUrl" value="${f('trackerUrl')}" placeholder="https://tracker.gg/overwatch/ or https://overbuff.com/players/..."></label>
@@ -591,7 +589,7 @@ UI.renderers.dashboard = function (el) {
   const remaining = (typeof Business !== 'undefined') ? Business.clientRemaining(c) : 0;
   const nextSes = (typeof Business !== 'undefined') ? Business.nextSession(c.id) : null;
   const unpaidCount = (c.packages || []).filter(p => !p.paid).length;
-  const trackerStats = Deadlock.isClient(c) ? null : c.trackerStats || null;
+  const trackerStats = Mechanics.usesOverwatchProfile(c) ? c.trackerStats || null : null;
   const archived = clientIsArchived(c);
 
   el.innerHTML = `

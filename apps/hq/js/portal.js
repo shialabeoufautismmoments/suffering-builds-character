@@ -66,7 +66,7 @@ Portal.build = function (clientId) {
   const TAGS_ = (typeof TAGS !== 'undefined') ? TAGS : {};
   const HW_ = (typeof HW_TYPES !== 'undefined') ? HW_TYPES : {};
   const devPlan = typeof Plans !== 'undefined' ? Plans.current(c) : null;
-  const trackerStats = Deadlock.isClient(c) ? null : c.trackerStats || null;
+  const trackerStats = Mechanics.usesOverwatchProfile(c) ? c.trackerStats || null : null;
 
   const statTable = (rows, label) => `<table><thead><tr><th>${label}</th><th>GP</th><th>W-L</th><th>Win%</th></tr></thead><tbody>
     ${rows.map(r => `<tr><td>${E(r.key || '-')}</td><td>${r.total}</td><td>${r.w}-${r.l}</td><td>${r.w + r.l ? r.winrate + '%' : '-'}</td></tr>`).join('')}</tbody></table>`;
@@ -108,7 +108,7 @@ Portal.build = function (clientId) {
       <div class="tiles"><div class="tile"><div class="l">Win Rate</div><div class="v a">${rec.winrate}%</div></div>
         <div class="tile"><div class="l">Record</div><div class="v">${rec.w}-${rec.l}-${rec.d}</div></div>
         <div class="tile"><div class="l">Games</div><div class="v">${rec.total}</div></div></div>
-      <div class="card"><h3>By Hero</h3>${statTable(byHero, 'Hero')}</div>
+      <div class="card"><h3>By ${Valorant.isClient(c) ? 'Agent' : 'Hero'}</h3>${statTable(byHero, Valorant.isClient(c) ? 'Agent' : 'Hero')}</div>
       <div class="card"><h3>By Map</h3>${statTable(byMap, 'Map')}</div>` : '<div class="card muted">No matches logged yet.</div>';
 
   const vodsSec = vds.length ? vds.map(v => `<div class="card">

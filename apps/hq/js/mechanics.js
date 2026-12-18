@@ -10,7 +10,8 @@
    ============================================================================= */
 const Mechanics = {};
 
-const ROLE_COLOR = { Tank: '#5aa9e6', Damage: '#e8833a', Support: '#71c177' };
+const ROLE_COLOR = { Tank: '#5aa9e6', Damage: '#e8833a', Support: '#71c177',
+  Controller: '#bf97ed', Duelist: '#e8833a', Initiator: '#5aa9e6', Sentinel: '#71c177' };
 
 Mechanics.loadCatalog = function (catalog) {
   Mechanics.overwatch = catalog;
@@ -19,7 +20,11 @@ Mechanics.loadCatalog = function (catalog) {
 // The application uses "Overwatch" and existing HQ profiles use "Overwatch 2".
 Mechanics.isOverwatch = client => /^overwatch(?:\s*2)?$/i.test(String(client?.game || '').trim());
 Mechanics.catalogFor = client => Deadlock.isClient(client) ? Deadlock
+  : Valorant.isClient(client) ? Valorant
   : Mechanics.isOverwatch(client) ? Mechanics.overwatch : null;
+Mechanics.rolesFor = client => Deadlock.isClient(client) ? null : Valorant.isClient(client) ? Valorant.roles : OW_ROLES;
+Mechanics.usesOverwatchProfile = client => !Deadlock.isClient(client) && !Valorant.isClient(client);
+Mechanics.gameLabel = client => Deadlock.isClient(client) ? 'Deadlock' : Valorant.isClient(client) ? 'Valorant' : 'Overwatch';
 
 // Starter scenario catalog used to seed the library and fill gaps when the
 // coach's own tagged library lacks coverage for a category.
@@ -45,19 +50,23 @@ const SCENARIO_CATALOG = [
   { name: '1wall6targets TS',                   category: 'Switching', subcategory: 'Stability',  movement: false },
 ];
 
-Mechanics.heroesFor = (client = activeClient()) => Deadlock.isClient(client) ? Deadlock.heroes : Mechanics.overwatch?.heroes || [];
+Mechanics.heroesFor = (client = activeClient()) => (Mechanics.catalogFor(client) || Mechanics.overwatch)?.heroes || [];
 Mechanics.heroKey = name => String(name ?? '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 Mechanics.hero = function (name, client) {
   const key = Mechanics.heroKey(name);
   return Mechanics.heroesFor(client).find(hero => Mechanics.heroKey(hero.name) === key);
 };
 
-// Keep a client's saved heroes when switching games. Older custom names
-// belong to the original pool, which predates Deadlock support.
+// Existing profiles store all games in one array. Keep legacy custom names
+// with the original pool and leave inactive games' selections intact.
 Mechanics.poolFor = function (client) {
-  const deadlock = !!Deadlock.isClient(client);
-  const names = new Set(Deadlock.heroes.map(hero => Mechanics.heroKey(hero.name)));
-  return (client.heroes || []).filter(hero => names.has(Mechanics.heroKey(hero.name)) === deadlock);
+  const catalog = Mechanics.catalogFor(client);
+  const separatePools = [Deadlock, Valorant];
+  return (client.heroes || []).filter(hero => {
+    const key = Mechanics.heroKey(hero.name);
+    const owner = separatePools.find(game => game.heroes.some(h => Mechanics.heroKey(h.name) === key));
+    return owner ? owner === catalog : !separatePools.includes(catalog);
+  });
 };
 
 /* -- Profile computation ---------------------------------------------------- */
@@ -85,7 +94,7 @@ Mechanics.profile = function (client) {
 };
 
 Mechanics.summary = function (client, prof) {
-  if (!prof.poolWeight || !prof.sum) return 'Add heroes to compute a mechanics profile.';
+  if (!prof.poolWeight || !prof.sum) return `Add ${Valorant.isClient(client) ? 'agents' : 'heroes'} to compute a mechanics profile.`;
   const ranked = ['Clicking', 'Tracking', 'Switching'].sort((a, b) => prof.pct[b] - prof.pct[a]);
   const top = ranked[0];
   const verdict = prof.pct[top] >= 0.5 ? `${top.toLowerCase()}-dominant` : 'balanced';
@@ -98,6 +107,8 @@ UI.renderers.mechanics = function (el) {
   if (UI.requireClient(el, 'Mechanics')) return;
   const c = activeClient();
   const heroes = Mechanics.heroesFor(c);
+  const agent = Valorant.isClient(c);
+  const plural = agent ? 'agents' : 'heroes';
   const pool = Mechanics.poolFor(c);
   const prof = Mechanics.profile(c);
 
@@ -109,12 +120,12 @@ UI.renderers.mechanics = function (el) {
       <button class="hero-star ${h.main ? 'on' : ''}" title="Mark as main (2x weight)" onclick="Mechanics.toggleMain('${UI.attr(h.name)}')">main</button>
       <button class="hero-x" title="Remove" onclick="Mechanics.removeHero('${UI.attr(h.name)}')">x</button>
     </span>`;
-  }).join('') : '<span class="muted" style="font-size:.84rem">No heroes yet -add this client\'s hero pool below.</span>';
+  }).join('') : `<span class="muted" style="font-size:.84rem">Add this client's ${plural} below.</span>`;
 
   const heroButton = h => `<button type="button" class="mini-hero" onclick="Mechanics.addHero(this.textContent)">${UI.escape(h.name)}</button>`;
   const quickAdd = Deadlock.isClient(c)
     ? heroes.map(heroButton).join('')
-    : Object.keys(ROLE_COLOR).map(role =>
+    : Mechanics.rolesFor(c).map(role =>
       `<span class="muted" style="font-size:.74rem;color:${ROLE_COLOR[role]}">${role}:</span> ` +
       heroes.filter(h => h.role === role).map(heroButton).join('')
     ).join('<div style="height:.35rem"></div>');
@@ -131,17 +142,17 @@ UI.renderers.mechanics = function (el) {
 
   el.innerHTML = `
     <div class="page-head">
-      <div><h1>Mechanics</h1><div class="sub">Bridge <b>${UI.escape(c.name)}</b>'s hero pool to the aim skills they need to train.</div></div>
+      <div><h1>Mechanics</h1><div class="sub">Bridge <b>${UI.escape(c.name)}</b>'s ${agent ? 'agent' : 'hero'} pool to the aim skills they need to train.</div></div>
     </div>
 
     <div class="grid cols-2">
       <div class="card">
-        <div class="card-head"><h2>Hero Pool</h2>${prof.poolWeight ? `<span class="muted" style="font-size:.78rem">*= main (2x weight)</span>` : ''}</div>
+        <div class="card-head"><h2>${agent ? 'Agent' : 'Hero'} Pool</h2>${prof.poolWeight ? `<span class="muted" style="font-size:.78rem">*= main (2x weight)</span>` : ''}</div>
         <div class="hero-pool">${poolChips}</div>
         <div class="divider"></div>
         <div class="flex gap-sm">
           <div class="autofill-wrap" style="flex:1">
-            <input id="hero-input" list="hero-list" placeholder="Add hero (type to search)..." onkeydown="if(event.key==='Enter')Mechanics.addFromInput()">
+            <input id="hero-input" list="hero-list" placeholder="Add ${agent ? 'agent' : 'hero'} (type to search)..." onkeydown="if(event.key==='Enter')Mechanics.addFromInput()">
             <datalist id="hero-list">${heroes.map(h => `<option value="${UI.escape(h.name)}">${UI.escape([h.role, h.aim].filter(Boolean).join(' - '))}</option>`).join('')}</datalist>
           </div>
           <button class="btn btn-primary" onclick="Mechanics.addFromInput()">Add</button>
@@ -156,7 +167,7 @@ UI.renderers.mechanics = function (el) {
           ${prof.movement ? '<div class="tag accent mt-sm">Movement / strafe aim</div>' : ''}
           <div class="divider"></div>
           <p class="muted" style="font-size:.85rem">${UI.escape(Mechanics.summary(c, prof))}</p>
-        ` : UI.emptyState('🧭', 'Add heroes to see the profile', '')}
+        ` : UI.emptyState('🧭', `Add ${plural} to see the profile`, '')}
 
         <div class="divider"></div>
         <h2 style="font-size:.95rem">Generate Routine</h2>
@@ -165,7 +176,7 @@ UI.renderers.mechanics = function (el) {
             <select id="gen-minutes"><option value="15">Quick -15 min</option><option value="30" selected>Standard -30 min</option><option value="45">Full -45 min</option></select></label>
           <label class="field" style="margin:0"><span>Mode</span>
             <select id="gen-mode">
-              <option value="mirror" selected>Mirror hero pool</option>
+              <option value="mirror" selected>Mirror ${agent ? 'agent' : 'hero'} pool</option>
               <option value="balanced">Balanced (cover all skills)</option>
             </select></label>
         </div>
@@ -183,7 +194,7 @@ Mechanics.addFromInput = function () {
 Mechanics.addHero = function (name) {
   const c = activeClient();
   const hero = Mechanics.hero(name, c);
-  if (!hero) { UI.toast(`"${name}" isn't a recognised hero.`, 'bad'); return; }
+  if (!hero) { UI.toast(`"${name}" isn't a recognised ${Valorant.isClient(c) ? 'agent' : 'hero'}.`, 'bad'); return; }
   c.heroes ||= [];
   if (c.heroes.some(h => Mechanics.heroKey(h.name) === Mechanics.heroKey(hero.name))) {
     UI.toast(`${hero.name} already in pool.`);
@@ -230,7 +241,7 @@ Mechanics.pickScenarios = function (category, preferMovement, count) {
 Mechanics.generate = function () {
   const c = activeClient();
   const prof = Mechanics.profile(c);
-  if (!prof.poolWeight) { UI.toast('Add heroes first.', 'bad'); return; }
+  if (!prof.poolWeight) { UI.toast(`Add ${Valorant.isClient(c) ? 'agents' : 'heroes'} first.`, 'bad'); return; }
   const minutes = parseInt(document.getElementById('gen-minutes').value) || 30;
   const mode = document.getElementById('gen-mode').value;
 
@@ -262,7 +273,7 @@ Mechanics.generate = function () {
 
   if (!scenarios.length) { UI.toast('Could not allocate scenarios -add category tags to your library.', 'bad'); return; }
 
-  const name = `${c.name} -Hero Routine (${minutes}m)`;
+  const name = `${c.name} -${Valorant.isClient(c) ? 'Agent' : 'Hero'} Routine (${minutes}m)`;
   const note = Mechanics.summary(c, prof);
   const pl = { id: uid(), clientId: c.id, name, scenarios: JSON.parse(JSON.stringify(scenarios)), notes: note, createdAt: new Date().toISOString() };
   DB.playlists.push(pl);

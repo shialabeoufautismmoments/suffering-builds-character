@@ -7,6 +7,7 @@ import { OVERWATCH_CATALOG } from '../apps/shared/overwatch-catalog.mjs';
 const files = ['store', 'ui', 'deadlock', 'clients', 'waitlist', 'tracker', 'matches', 'mechanics', 'progress'];
 const scripts = await Promise.all([
   readFile(new URL('../apps/shared/deadlock-catalog.js', import.meta.url), 'utf8'),
+  readFile(new URL('../apps/shared/valorant-catalog.js', import.meta.url), 'utf8'),
   ...files.map(file => readFile(new URL('../apps/hq/js/' + file + '.js', import.meta.url), 'utf8')),
 ]);
 
@@ -19,7 +20,7 @@ function harness() {
     setTimeout() {}, clearTimeout() {}, requestAnimationFrame: fn => fn(),
   });
   const hq = vm.runInContext(scripts.join('\n') +
-    '\n({ DB, UI, Clients, Waitlist, Mechanics, Deadlock, Matches, Tracker, Progress })', context);
+    '\n({ DB, UI, Clients, Waitlist, Mechanics, Deadlock, Valorant, Matches, Tracker, Progress })', context);
   Object.assign(hq.UI, {
     modal(html) { hq.modal = html; }, refresh() {}, updateClientPill() {}, closeModal() {}, toast() {},
   });
@@ -35,6 +36,7 @@ function harness() {
 for (const [game, rank, heroes] of [
   ['Deadlock', 'Oracle VI', ['Mo & Krill', 'Haze']],
   ['Overwatch', 'Emerald 2', ['Lucio', 'Jetpack Cat', 'D.Mon']],
+  ['Valorant', 'Ascendant 3', ['Deadlock', 'Jett', 'KAY/O']],
 ]) {
   test(`converting an applicant for ${game} fills the hero pool without guessing a main`, async () => {
     const { hq: { DB, UI, Waitlist }, context } = harness();
@@ -145,9 +147,58 @@ test('Overwatch editor shares application options, handles both names and keeps 
   Clients.edit(ow.id);
   Clients.changeGame('Overwatch 2');
   assert.match(field('c-rank').outerHTML, /<option selected>Emerald 1</);
-  Clients.changeGame('Valorant');
+  Clients.changeGame('Apex Legends');
   assert.match(field('c-rank').outerHTML, /<input id="c-rank"/);
   assert.equal(field('c-heroes').innerHTML, '');
+});
+
+test('Valorant agents, role filters, match ranks and progress stay separate from the other games', () => {
+  const { hq, field, context } = harness();
+  const { DB, Clients, Valorant, Mechanics, Progress, Tracker, Matches, UI } = hq;
+  const c = { id: 'val', game: 'Valorant', name: 'Test', rank: 'Radiant',
+    heroes: [{ name: 'Haze' }, { name: 'Tracer' }, { name: 'KAY/O', main: true }] };
+  DB.clients.push(c);
+  DB.activeClientId = c.id;
+  assert.equal(new Set(Valorant.heroes.map(h => h.name)).size, 30);
+  assert.equal(Valorant.ranks.length, 25);
+  Valorant.ranks.forEach((rank, i) => assert.equal(Progress.rankToNum(rank, c), i + 1));
+  assert.equal(Progress.rankToNum('Unranked', c), null);
+  assert.equal(Progress.rankToNum('Grandmaster 3', c), null);
+  Clients.edit(c.id);
+  assert.equal((hq.modal.match(/>Radiant</g) || []).length, 1);
+  assert.match(hq.modal, /<option selected>Radiant</);
+  assert.match(hq.modal, /<optgroup label="Sentinel">/);
+  assert.doesNotMatch(hq.modal, /Radiant 1|>Haze<|>Tracer<|Champion 5/);
+  Clients.editHero('Jett', 'add');
+  Clients.editHero('Jett', 'main');
+  field('c-name').value = c.name;
+  field('c-game').value = c.game;
+  field('c-rank').value = 'Gold 1';
+  Clients.save(c.id);
+  assert.equal(Mechanics.profile(c).poolWeight, 4);
+  assert.deepEqual(Array.from(Mechanics.poolFor(c), h => h.name), ['KAY/O', 'Jett']);
+  assert.equal(Mechanics.poolFor({ ...c, game: 'Deadlock' })[0].name, 'Haze');
+  assert.equal(Mechanics.poolFor({ ...c, game: 'Overwatch' })[0].name, 'Tracer');
+  assert.match(Tracker.dashboardHtml(c), /Valorant agent pool/);
+  const view = {};
+  UI.renderers.mechanics(view);
+  assert.match(view.innerHTML, /Hush/);
+  assert.doesNotMatch(view.innerHTML, /Tracer|Haze/);
+  field('m-role').value = 'Initiator';
+  Matches.edit();
+  assert.match(hq.modal, /Immortal 3/);
+  assert.match(field('m-role-heroes').innerHTML, /KAY\/O/);
+  assert.doesNotMatch(field('m-role-heroes').innerHTML, /Jett|Tracer/);
+  const row = Matches.parseBulkLine('2026-12-01\tW\tAscent\tduelist\tjett\tgold1\tgold 2');
+  assert.equal(row.heroes[0], 'Jett');
+  assert.equal(row.role, 'Duelist');
+  DB.matches.push({ ...row, clientId: c.id }, { ...row, clientId: c.id, rankAfter: 'Radiant' });
+  let ticks;
+  context.Telemetry = { drawChart(id, data, labels) {
+    if (id === 'pg-rank') ticks = Array.from(data, d => labels[d.y - 1]);
+  } };
+  Progress.renderClientView({}, c);
+  assert.deepEqual(ticks, ['Gold 2', 'Radiant']);
 });
 
 test('Overwatch match ranks, chart labels and profile snapshots follow the selected client', () => {
