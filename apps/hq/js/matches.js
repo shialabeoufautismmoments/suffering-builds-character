@@ -167,15 +167,14 @@ Matches.edit = function (id) {
   const m = id ? DB.matches.find(x => x.id === id) : null;
   const c = m ? getClient(m.clientId) : activeClient();
   const deadlock = Deadlock.isClient(c);
+  Matches._formClientId = c?.id;
   Matches._formHeroes = (m?.heroes || []).slice();
   if (deadlock && Matches._formHeroes.length) {
     const names = Mechanics.heroesFor(c).map(h => h.name);
     Matches._formHeroes = Matches._formHeroes.map(name => Matches.canonicalize(name, names));
   }
   const f = (k, d = '') => UI.escape(m ? (m[k] ?? d) : d);
-  const rankField = (key, placeholder) => deadlock
-    ? Deadlock.rankSelect('m-' + key, m?.[key] ?? '')
-    : `<input id="m-${key}" value="${f(key)}" placeholder="${placeholder}">`;
+  const rankField = (key, placeholder) => UI.rankField('m-' + key, c, m?.[key], placeholder);
 
   const modes = deadlock ? [] : [...new Set(OW_MAPS.map(x => x.mode))];
   const mapOpts = modes.map(mode => `<optgroup label="${mode}">${OW_MAPS.filter(x => x.mode === mode).map(x => `<option ${m && m.map === x.name ? 'selected' : ''}>${UI.escape(x.name)}</option>`).join('')}</optgroup>`).join('');
@@ -190,7 +189,7 @@ Matches.edit = function (id) {
     <div class="row">
       <label class="field"><span>Role</span>${deadlock
         ? `<input id="m-role" value="${f('role')}" placeholder="Optional">`
-        : `<select id="m-role" onchange="Matches.renderRoleHeroes()"><option value="">-</option>${OW_ROLES.map(r => `<option ${m && m.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select>`}</label>
+        : `<select id="m-role" onchange="Matches.renderRoleHeroes(getClient(Matches._formClientId))"><option value="">-</option>${OW_ROLES.map(r => `<option ${m && m.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select>`}</label>
       <label class="field"><span>Map</span>${deadlock
         ? `<input id="m-map" value="${f('map')}" placeholder="Optional">`
         : `<select id="m-map"><option value="">-</option>${mapOpts}</select>`}</label>
@@ -218,7 +217,7 @@ Matches.renderRoleHeroes = function (c = activeClient()) {
   const role = Deadlock.isClient(c) ? '' : document.getElementById('m-role').value;
   const box = document.getElementById('m-role-heroes');
   const pool = Mechanics.heroesFor(c).filter(h => !role || h.role === role);
-  box.innerHTML = pool.map(h => `<button type="button" class="mini-hero" onclick="Matches.toggleFormHero(this.textContent)">${UI.escape(h.name)}</button>`).join('');
+  box.innerHTML = pool.map(h => `<button type="button" class="mini-hero" value="${UI.escape(h.name)}" onclick="Matches.toggleFormHero(this.value)">${UI.escape(h.displayName || h.name)}</button>`).join('');
 };
 Matches.toggleFormHero = function (name) {
   const i = Matches._formHeroes.indexOf(name);

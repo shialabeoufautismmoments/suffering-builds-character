@@ -203,8 +203,8 @@ Clients.leaderboardHtml = function () {
   const key = Clients.sortKey, dir = Clients.sortDir;
   const val = (row) => ({
     name: (row.c.name || '').toLowerCase(), team: (row.c.team || '').toLowerCase(), package: Clients.packageOf(row.c).toLowerCase(),
-    rank: Deadlock.isClient(row.c)
-      ? 'deadlock ' + String(Deadlock.rankNumber(row.c.rank) ?? 0).padStart(2, '0')
+    rank: Mechanics.catalogFor(row.c)
+      ? Clients.gameKey(row.c) + ' ' + String(Progress.rankToNum(row.c.rank, row.c) ?? -1).padStart(4, '0')
       : (row.c.rank || '').toLowerCase(),
     priority: row.m.priority, score: row.score,
     winrate: row.m.rec.total ? row.m.rec.winrate : -1, remaining: row.m.remaining, had: row.m.had,
@@ -283,34 +283,40 @@ Clients.openArchived = function (id) {
   App.nav('dashboard');
 };
 
-Clients.rankField = (deadlock, rank) => deadlock
-  ? Deadlock.rankSelect('c-rank', rank)
-  : `<input id="c-rank" value="${UI.escape(rank)}" placeholder="e.g. Diamond 3">`;
+Clients.gameKey = client => Deadlock.isClient(client) ? 'Deadlock'
+  : Mechanics.isOverwatch(client) ? 'Overwatch 2' : client?.game || 'Overwatch 2';
 
 Clients.changeGame = function (game) {
   const previous = Clients.editingGame;
   Clients.editingGame = game;
   const deadlock = Deadlock.isClient({ game });
-  if (Deadlock.isClient({ game: previous }) === deadlock) return;
   const rank = document.getElementById('c-rank');
   Clients.draftRanks[previous] = rank.value;
-  const existing = deadlock && Deadlock.rankNumber(rank.value) ? rank.value : '';
-  rank.outerHTML = Clients.rankField(deadlock, Clients.draftRanks[game] ?? existing);
+  rank.outerHTML = UI.rankField('c-rank', { game }, Clients.draftRanks[game] ?? '');
   document.getElementById('c-ow-profile').hidden = deadlock;
-  document.getElementById('c-heroes').innerHTML = deadlock ? Clients.heroEditor() : '';
+  document.getElementById('c-heroes').innerHTML = Clients.heroEditor();
 };
 
 Clients.heroEditor = function () {
-  const pool = Mechanics.poolFor({ game: 'Deadlock', heroes: Clients.pendingHeroes });
+  const client = { game: Clients.editingGame, heroes: Clients.pendingHeroes };
+  const catalog = Mechanics.catalogFor(client);
+  if (!catalog) return '';
+  const pool = Mechanics.poolFor(client);
   const picked = new Set(pool.map(h => Mechanics.heroKey(h.name)));
-  const options = Deadlock.heroes.filter(h => !picked.has(Mechanics.heroKey(h.name)));
+  const options = catalog.heroes.filter(h => !picked.has(Mechanics.heroKey(h.name)));
+  const option = h => `<option value="${UI.escape(h.name)}">${UI.escape(h.displayName || h.name)}</option>`;
+  const heroOptions = Deadlock.isClient(client) ? options.map(option).join('')
+    : OW_ROLES.map(role => {
+      const group = options.filter(h => h.role === role);
+      return group.length ? `<optgroup label="${role}">${group.map(option).join('')}</optgroup>` : '';
+    }).join('');
   return `<label class="field"><span>Hero pool</span>
     <select id="c-add-hero" onchange="Clients.editHero(this.value, 'add')">
       <option value="">Add a hero…</option>
-      ${options.map(h => `<option>${UI.escape(h.name)}</option>`).join('')}
+      ${heroOptions}
     </select></label>
     ${pool.length ? `<div class="hero-pool mb">${pool.map(h => `
-      <span class="hero-chip">${UI.escape(h.name)}
+      <span class="hero-chip">${UI.escape(Mechanics.hero(h.name, client)?.displayName || h.name)}
         <button type="button" class="hero-star ${h.main ? 'on' : ''}" aria-pressed="${!!h.main}" aria-label="Mark ${UI.escape(h.name)} as main" value="${UI.escape(h.name)}" onclick="Clients.editHero(this.value, 'main')">main</button>
         <button type="button" class="hero-x" aria-label="Remove ${UI.escape(h.name)}" value="${UI.escape(h.name)}" onclick="Clients.editHero(this.value, 'remove')">×</button>
       </span>`).join('')}</div>` : ''}`;
@@ -319,7 +325,8 @@ Clients.heroEditor = function () {
 Clients.editHero = function (name, action) {
   const pool = Clients.pendingHeroes;
   const hero = pool.find(h => Mechanics.heroKey(h.name) === Mechanics.heroKey(name));
-  if (action === 'add' && !hero && Deadlock.heroes.some(h => h.name === name)) pool.push({ name, main: false });
+  const catalog = Mechanics.catalogFor({ game: Clients.editingGame });
+  if (action === 'add' && !hero && catalog?.heroes.some(h => h.name === name)) pool.push({ name, main: false });
   if (action === 'main' && hero) hero.main = !hero.main;
   if (action === 'remove' && hero) pool.splice(pool.indexOf(hero), 1);
   document.getElementById('c-heroes').innerHTML = Clients.heroEditor();
@@ -329,8 +336,12 @@ Clients.editHero = function (name, action) {
 Clients.edit = function (id) {
   const c = id ? getClient(id) : null;
   const deadlock = Deadlock.isClient(c);
-  Clients.editingGame = deadlock ? 'Deadlock' : c?.game || 'Overwatch 2';
+  Clients.editingGame = Clients.gameKey(c);
   Clients.draftRanks = { ...c?.savedRanks };
+  if (Clients.draftRanks.Overwatch != null) {
+    Clients.draftRanks['Overwatch 2'] ??= Clients.draftRanks.Overwatch;
+    delete Clients.draftRanks.Overwatch;
+  }
   Clients.pendingHeroes = (c?.heroes || []).map(hero => ({ ...hero }));
   const f = (k, d = '') => UI.escape(c ? (c[k] ?? d) : d);
   Clients.pendingAvatar = UI.safeAvatar(c && c.avatar);
@@ -344,12 +355,12 @@ Clients.edit = function (id) {
       </label>
       <label class="field"><span>Game</span>
         <select id="c-game" onchange="Clients.changeGame(this.value)">
-          ${['Overwatch 2', 'Deadlock', 'Valorant', 'Apex Legends', 'CS2', 'The Finals', 'Other'].map(g =>
-            `<option ${Clients.editingGame === g ? 'selected' : ''}>${g}</option>`).join('')}
+          ${[...new Set(['Overwatch 2', 'Deadlock', 'Valorant', 'Apex Legends', 'CS2', 'The Finals', 'Other', Clients.editingGame])].map(g =>
+            `<option ${Clients.editingGame === g ? 'selected' : ''}>${UI.escape(g)}</option>`).join('')}
         </select></label>
-      <label class="field"><span>Rank / Division</span>${Clients.rankField(deadlock, c?.rank || '')}</label>
+      <label class="field"><span>Rank / Division</span>${UI.rankField('c-rank', { game: Clients.editingGame }, c?.rank)}</label>
     </div>
-    <div id="c-heroes">${deadlock ? Clients.heroEditor() : ''}</div>
+    <div id="c-heroes">${Clients.heroEditor()}</div>
     <div class="row">
       <label class="field"><span>Team / Org (optional)</span><input id="c-team" value="${f('team')}" placeholder="e.g. Academy Squad, Team Alpha"></label>
       <label class="field"><span>Discord username / User ID</span><input id="c-discord" value="${f('discord')}" placeholder="username or numeric User ID"></label>
@@ -413,14 +424,16 @@ Clients.save = function (id) {
     mouse: get('mouse'), mousepad: get('mousepad'), aimTrainerExperience: get('aimTrainerExperience'), notes: get('notes'),
     clientCode: get('clientCode').toUpperCase(),
   };
-  if (Deadlock.isClient(data)) data.heroes = Clients.pendingHeroes;
+  if (Mechanics.catalogFor(data)) data.heroes = Clients.pendingHeroes;
 
   if (id) {
     const client = getClient(id);
-    if (Deadlock.isClient(client) !== Deadlock.isClient(data)) {
-      // Remember the previous game's rank without changing the active rank field used by other apps.
-      const previous = Deadlock.isClient(client) ? 'Deadlock' : client.game || 'Overwatch 2';
-      data.savedRanks = { ...client.savedRanks, [previous]: client.rank || '' };
+    const previous = Clients.gameKey(client);
+    if (previous !== data.game) {
+      data.savedRanks = { ...Clients.draftRanks, [previous]: Clients.draftRanks[previous] ?? client.rank ?? '' };
+      delete data.savedRanks[data.game];
+    } else if (Mechanics.isOverwatch(client)) {
+      data.game = client.game;
     }
     Object.assign(client, data);
   } else {

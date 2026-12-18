@@ -62,7 +62,7 @@ test('Overwatch application ranks follow HQ progress order', () => {
 });
 
 test('Deadlock catalog contains distinct heroes and all 66 ranked divisions in ascending order', () => {
-  const { hq: { Deadlock, Progress }, dl, ow } = harness();
+  const { hq: { Deadlock, Progress, UI }, dl, ow } = harness();
   assert.equal(new Set(Deadlock.heroes.map(h => h.name)).size, 44);
   assert.equal(Deadlock.ranks.length, 66);
   Deadlock.ranks.forEach((rank, i) => assert.equal(Progress.rankToNum(rank, dl), i + 1));
@@ -72,8 +72,8 @@ test('Deadlock catalog contains distinct heroes and all 66 ranked divisions in a
   assert.equal(Progress.rankToNum('Obscurus', dl), null);
   assert.equal(Progress.rankToNum('Diamond 3', dl), null);
   assert.ok(Progress.rankToNum('Diamond 3', ow) < Progress.rankToNum('Diamond 2', ow));
-  assert.match(Deadlock.rankSelect('rank', 'Archon IV'), /<option selected>Archon IV</);
-  assert.doesNotMatch(Deadlock.rankSelect('rank', '<img>'), /<img>/);
+  assert.match(UI.rankField('rank', dl, 'Archon IV'), /<option selected>Archon IV</);
+  assert.doesNotMatch(UI.rankField('rank', dl, '<img>'), /<img>/);
 });
 
 test('editing a different client uses their game and keeps hero changes private until save', () => {
@@ -96,7 +96,7 @@ test('editing a different client uses their game and keeps hero changes private 
   assert.equal(dl.rank, 'Phantom I');
   assert.deepEqual(Array.from(dl.heroes, h => [h.name, h.main]), [['Haze', true], ['Mo & Krill', true]]);
   Clients.edit(ow.id);
-  assert.match(hq.modal, /<input id="c-rank" value="Diamond 3"/);
+  assert.match(hq.modal, /<option selected>Diamond 3</);
   assert.doesNotMatch(hq.modal, /Eternus VI|Mo &amp; Krill/);
   field('c-rank').value = ow.rank;
   Clients.changeGame('Deadlock');
@@ -104,7 +104,72 @@ test('editing a different client uses their game and keeps hero changes private 
   assert.match(field('c-heroes').innerHTML, /Nurse Harrow/);
   Clients.changeGame('Overwatch 2');
   assert.match(field('c-rank').outerHTML, /Diamond 3/);
+  assert.match(field('c-heroes').innerHTML, /Tracer/);
+  assert.doesNotMatch(field('c-heroes').innerHTML, /Nurse Harrow/);
+});
+
+test('Overwatch editor shares application options, handles both names and keeps prior ranks and mains', () => {
+  const { hq, ow, field } = harness();
+  const { Clients, Tracker } = hq;
+  Clients.edit();
+  assert.equal((hq.modal.match(/<optgroup label=/g) || []).length, 12);
+  for (const { name } of OVERWATCH_CATALOG.heroes) assert.ok(hq.modal.includes(`value="${name}"`), name);
+  ow.game = 'Overwatch';
+  ow.rank = 'Legacy <GM>';
+  ow.heroes.push({ name: 'Haze', main: true });
+  Clients.edit(ow.id);
+  assert.match(hq.modal, /<option selected>Overwatch 2</);
+  assert.match(hq.modal, /<option selected>Legacy &lt;GM&gt;</);
+  assert.doesNotMatch(hq.modal, /Haze|<option value="Tracer"/);
+  Clients.editHero('Jetpack Cat', 'add');
+  Clients.editHero('Jetpack Cat', 'add');
+  Clients.editHero('Jetpack Cat', 'main');
+  Clients.editHero('Tracer', 'remove');
+  assert.equal(ow.heroes[0].name, 'Tracer');
+  field('c-name').value = ow.name;
+  field('c-game').value = 'Overwatch 2';
+  field('c-rank').value = 'Emerald 1';
+  Clients.save(ow.id);
+  assert.equal(ow.game, 'Overwatch');
+  assert.equal(ow.rank, 'Emerald 1');
+  assert.deepEqual(Array.from(ow.heroes, h => [h.name, h.main]), [['Haze', true], ['Jetpack Cat', true]]);
+  assert.match(Tracker.dashboardHtml(ow), /Overwatch hero pool[\s\S]*Jetpack Cat[\s\S]*Main/);
+  assert.doesNotMatch(Tracker.dashboardHtml(ow), /Haze/);
+  Clients.edit(ow.id);
+  Clients.changeGame('Deadlock');
+  assert.match(field('c-heroes').innerHTML, /Haze/);
+  assert.doesNotMatch(field('c-heroes').innerHTML, /Jetpack Cat/);
+  field('c-game').value = 'Deadlock';
+  field('c-rank').value = 'Oracle I';
+  Clients.save(ow.id);
+  Clients.edit(ow.id);
+  Clients.changeGame('Overwatch 2');
+  assert.match(field('c-rank').outerHTML, /<option selected>Emerald 1</);
+  Clients.changeGame('Valorant');
+  assert.match(field('c-rank').outerHTML, /<input id="c-rank"/);
   assert.equal(field('c-heroes').innerHTML, '');
+});
+
+test('Overwatch match ranks, chart labels and profile snapshots follow the selected client', () => {
+  const { hq, ow, context, field } = harness();
+  const { DB, Matches, Progress, Tracker } = hq;
+  ow.trackerStats = { rank: 'Master 2' };
+  Tracker.snapshotEdit(ow.id);
+  assert.match(hq.modal, /<select id="ts-rank">[\s\S]*<option selected>Master 2</);
+  DB.matches.push({ clientId: ow.id, id: 'first', result: 'Win', rankBefore: 'Emerald 1', rankAfter: 'Diamond 5' },
+    { clientId: ow.id, id: 'second', result: 'Win', rankAfter: 'Grandmaster 1' });
+  field('m-role').value = 'Support';
+  Matches.edit('first');
+  assert.match(hq.modal, /<option selected>Emerald 1</);
+  assert.match(hq.modal, /<option selected>Diamond 5</);
+  assert.match(field('m-role-heroes').innerHTML, /Jetpack Cat/);
+  assert.doesNotMatch(field('m-role-heroes').innerHTML, /Haze|Tracer/);
+  let ticks;
+  context.Telemetry = { drawChart(id, data, labels) {
+    if (id === 'pg-rank') ticks = Array.from(data, d => labels[d.y - 1]);
+  } };
+  Progress.renderClientView({}, ow);
+  assert.deepEqual(ticks, ['Diamond 5', 'Grandmaster 1']);
 });
 
 test('Mechanics and dashboard isolate hero pools across games without deleting saved entries', () => {
@@ -155,7 +220,7 @@ test('Deadlock match import, edit and rank chart follow the match owner and pres
   assert.deepEqual(Array.from(DB.matches[0].heroes), ['Mo & Krill', 'Abrams']);
   field('m-role').value = 'Damage';
   Matches.edit();
-  assert.match(hq.modal, /<input id="m-rankBefore"/);
+  assert.match(hq.modal, /<select id="m-rankBefore"/);
   assert.match(field('m-role-heroes').innerHTML, /Tracer/);
   assert.doesNotMatch(field('m-role-heroes').innerHTML, /Mercy|Haze/);
 });

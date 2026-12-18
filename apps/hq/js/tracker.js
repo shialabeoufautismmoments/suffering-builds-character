@@ -27,24 +27,26 @@ Tracker.open = async function (clientId) {
 Tracker.metricTile = (label, value, suffix = '') => `<div class="stat-tile"><div class="label">${label}</div><div class="value accent">${Tracker.value(value, suffix)}</div></div>`;
 
 Tracker.dashboardHtml = function (c) {
-  if (Deadlock.isClient(c)) {
+  let heroCard = '';
+  if (Mechanics.catalogFor(c)) {
     const pool = Mechanics.poolFor(c);
-    return `<div class="card mb">
-      <div class="card-head"><h2>Deadlock hero pool</h2>
+    heroCard = `<div class="card mb">
+      <div class="card-head"><h2>${Deadlock.isClient(c) ? 'Deadlock' : 'Overwatch'} hero pool</h2>
         <button class="btn btn-sm" onclick="App.nav('mechanics')">Edit in Mechanics</button>
       </div>
       ${pool.length ? `<div class="hero-pool">${pool.map(hero => `
-        <span class="hero-chip">${UI.escape(hero.name)}${hero.main ? '<strong class="text-accent">Main</strong>' : ''}</span>`).join('')}</div>`
+        <span class="hero-chip">${UI.escape(Mechanics.hero(hero.name, c)?.displayName || hero.name)}${hero.main ? '<strong class="text-accent">Main</strong>' : ''}</span>`).join('')}</div>`
         : '<p class="muted">Add heroes in the client profile or Mechanics.</p>'}
     </div>`;
+    if (Deadlock.isClient(c)) return heroCard;
   }
   const connected = Tracker.connected(c);
   const stats = c.trackerStats || null;
-  if (!connected) return `<div class="card mb tracker-card"><div class="flex between center wrap gap">
+  if (!connected) return `${heroCard}<div class="card mb tracker-card"><div class="flex between center wrap gap">
     <div><h2>Overwatch profile</h2><p class="muted" style="font-size:.8rem">Add a public profile URL or BattleTag to open the player's profile from the dashboard.</p></div>
     <button class="btn" onclick="Clients.edit('${c.id}')">Add profile</button></div></div>`;
 
-  return `<div class="card mb tracker-card">
+  return `${heroCard}<div class="card mb tracker-card">
     <div class="card-head"><div><h2>Overwatch profile snapshot</h2><div class="muted" style="font-size:.75rem">${UI.escape(Tracker.displayId(c))}${stats && stats.updatedAt ? ` - recorded ${UI.fmtDate(stats.updatedAt)}` : ' - no snapshot recorded yet'}</div></div>
       <div class="flex gap-sm wrap"><button class="btn btn-sm" onclick="Tracker.open('${c.id}')">Open profile</button><button class="btn btn-sm btn-primary" onclick="Tracker.snapshotEdit('${c.id}')">${stats ? 'Update snapshot' : 'Record snapshot'}</button></div></div>
     ${stats ? `<div class="stat-tiles mb">
@@ -68,7 +70,7 @@ Tracker.snapshotEdit = function (clientId) {
   UI.modal(`<div class="modal-head"><h2>Overwatch Profile Snapshot</h2><button class="close-x" onclick="UI.closeModal()">&times;</button></div>
     <div class="flex between center gap mb"><div><b>${UI.escape(c.name)}</b><div class="muted" style="font-size:.74rem">${UI.escape(Tracker.displayId(c))}</div></div><button class="btn btn-sm" onclick="Tracker.open('${c.id}')">Open profile</button></div>
     <div class="row">
-      <label class="field"><span>Rank</span><input id="ts-rank" value="${f('rank')}" placeholder="Diamond 3"></label>
+      <label class="field"><span>Rank</span>${UI.rankField('ts-rank', c, s.rank)}</label>
       <label class="field"><span>Games</span><input id="ts-matches" type="number" min="0" value="${f('matches')}"></label>
       <label class="field"><span>Win rate (%)</span><input id="ts-winRate" type="number" min="0" max="100" step="0.1" value="${f('winRate')}"></label>
     </div>

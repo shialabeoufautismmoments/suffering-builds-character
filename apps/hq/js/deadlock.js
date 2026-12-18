@@ -14,14 +14,3 @@ Deadlock.rankNumber = function (value) {
   const index = Deadlock.ranks.indexOf(Deadlock.canonicalRank(value));
   return index < 0 ? null : index + 1;
 };
-
-Deadlock.rankSelect = function (id, value) {
-  const rank = Deadlock.canonicalRank(value);
-  const option = name => `<option${name === rank ? ' selected' : ''}>${UI.escape(name)}</option>`;
-  const custom = rank && rank !== Deadlock.unranked && !Deadlock.ranks.includes(rank);
-  return `<select id="${id}">
-    <option value="">Select rank</option>
-    ${custom ? option(rank) : ''}${option(Deadlock.unranked)}
-    ${Deadlock.tiers.map(tier => `<optgroup label="${tier}">${Deadlock.divisions.map(div => option(tier + ' ' + div)).join('')}</optgroup>`).join('')}
-  </select>`;
-};

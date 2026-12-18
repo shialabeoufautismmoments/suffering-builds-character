@@ -12,11 +12,14 @@ const Mechanics = {};
 
 const ROLE_COLOR = { Tank: '#5aa9e6', Damage: '#e8833a', Support: '#71c177' };
 
-const HEROES = [];
-
 Mechanics.loadCatalog = function (catalog) {
-  HEROES.splice(0, HEROES.length, ...(catalog?.heroes || []).map(hero => ({ ...hero })));
+  Mechanics.overwatch = catalog;
 };
+
+// The application uses "Overwatch" and existing HQ profiles use "Overwatch 2".
+Mechanics.isOverwatch = client => /^overwatch(?:\s*2)?$/i.test(String(client?.game || '').trim());
+Mechanics.catalogFor = client => Deadlock.isClient(client) ? Deadlock
+  : Mechanics.isOverwatch(client) ? Mechanics.overwatch : null;
 
 // Starter scenario catalog used to seed the library and fill gaps when the
 // coach's own tagged library lacks coverage for a category.
@@ -42,8 +45,8 @@ const SCENARIO_CATALOG = [
   { name: '1wall6targets TS',                   category: 'Switching', subcategory: 'Stability',  movement: false },
 ];
 
-Mechanics.heroesFor = (client = activeClient()) => Deadlock.isClient(client) ? Deadlock.heroes : HEROES;
-Mechanics.heroKey = name => String(name ?? '').trim().toLowerCase();
+Mechanics.heroesFor = (client = activeClient()) => Deadlock.isClient(client) ? Deadlock.heroes : Mechanics.overwatch?.heroes || [];
+Mechanics.heroKey = name => String(name ?? '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 Mechanics.hero = function (name, client) {
   const key = Mechanics.heroKey(name);
   return Mechanics.heroesFor(client).find(hero => Mechanics.heroKey(hero.name) === key);
