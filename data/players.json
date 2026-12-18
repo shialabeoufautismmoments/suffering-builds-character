@@ -38,6 +38,19 @@
       "id": "ash"
     },
     {
+      "bio": "HI",
+      "joined": "2026-12-18",
+      "accent": "#0069c2",
+      "name": "Eff0rt",
+      "rank": "Coach",
+      "photo": "https://cdn.discordapp.com/avatars/258132911788785665/c6e719031aa205a597fd196bb4d8250d.png?size=4096",
+      "game": "Deadlock",
+      "role": "Coach",
+      "country": "SE",
+      "isStaff": false,
+      "id": "effort"
+    },
+    {
       "bio": "Santana is known for playing on Team Mexico in the Overwatch World Cup 2026, and being an extremely well rounded tank player.",
       "joined": "2026-08-23",
       "accent": "#7fffd4",
