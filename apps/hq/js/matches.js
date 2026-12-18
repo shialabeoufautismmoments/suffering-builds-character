@@ -91,7 +91,7 @@ UI.renderers.matches = function (el) {
   const roles = Mechanics.rolesFor(c);
   const ms = clientMatches(c.id).slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.createdAt.localeCompare(a.createdAt));
   const rec = Matches.record(ms);
-  const heroLabel = Valorant.isClient(c) ? 'Agent' : 'Hero';
+  const heroLabel = Mechanics.termsFor(c).label;
   const byHero = Matches.groupStats(ms, m => m.heroes, Mechanics.heroesFor(c).map(h => h.name));
   const mapNames = useOWMaps ? OW_MAPS.map(x => x.name) : null;
   const byMap = Matches.sortMapStats(Matches.groupStats(ms, m => [m.map], mapNames).map(row => {
@@ -133,7 +133,7 @@ UI.renderers.matches = function (el) {
 
     <div class="card">
       <div class="card-head"><h2>Match Log</h2>${byRole.length > 1 ? `<span class="muted" style="font-size:.78rem">${byRole.map(r => `${UI.escape(r.key)}: ${r.winrate}%`).join(' - ')}</span>` : ''}</div>
-      <table class="data"><thead><tr><th>Date</th><th>Result</th><th>Map</th><th>Role</th><th>${Valorant.isClient(c) ? 'Agents' : 'Heroes'}</th><th>Rank</th><th></th></tr></thead><tbody>
+      <table class="data"><thead><tr><th>Date</th><th>Result</th><th>Map</th><th>${Apex.isClient(c) ? 'Class' : 'Role'}</th><th>${Mechanics.termsFor(c).plural}</th><th>Rank</th><th></th></tr></thead><tbody>
       ${ms.map(m => `<tr>
         <td class="muted">${UI.fmtDate(m.date)}${m.type && m.type !== 'Competitive' ? ` <span class="pill">${UI.escape(m.type)}</span>` : ''}${m.source === 'client-app' ? ' <span class="pill">CLIENT</span>' : ''}</td>
         <td style="color:${RESULT_COLOR[m.result]};font-weight:700">${m.result}</td>
@@ -190,14 +190,14 @@ Matches.edit = function (id) {
       <label class="field"><span>Result</span><select id="m-result">${['Win', 'Loss', 'Draw'].map(r => `<option ${m && m.result === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label>
     </div>
     <div class="row">
-      <label class="field"><span>Role</span>${!roles
+      <label class="field"><span>${Apex.isClient(c) ? 'Class' : 'Role'}</span>${!roles
         ? `<input id="m-role" value="${f('role')}" placeholder="Optional">`
         : `<select id="m-role" onchange="Matches.renderRoleHeroes(getClient(Matches._formClientId))"><option value="">-</option>${roles.map(r => `<option ${m && m.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select>`}</label>
       <label class="field"><span>Map</span>${!useOWMaps
         ? `<input id="m-map" value="${f('map')}" placeholder="Optional">`
         : `<select id="m-map"><option value="">-</option>${mapOpts}</select>`}</label>
     </div>
-    <label class="field"><span>${Valorant.isClient(c) ? 'Agents' : 'Heroes'} played</span>
+    <label class="field"><span>${Mechanics.termsFor(c).plural} played</span>
       <div id="m-hero-chips" class="hero-pool" style="margin-bottom:.4rem"></div>
       <div id="m-role-heroes" class="role-quickadd" style="max-height:${!roles ? 168 : 96}px"></div>
     </label>
@@ -231,7 +231,7 @@ Matches.renderFormHeroes = function () {
   const box = document.getElementById('m-hero-chips');
   box.innerHTML = Matches._formHeroes.length
     ? Matches._formHeroes.map(n => `<span class="hero-chip"><span class="hero-dot" style="background:var(--accent)"></span>${UI.escape(n)}<button type="button" class="hero-x" aria-label="Remove ${UI.escape(n)}" data-hero="${UI.escape(n)}" onclick="Matches.toggleFormHero(this.dataset.hero)">x</button></span>`).join('')
-    : `<span class="muted" style="font-size:.78rem">Select ${Valorant.isClient(getClient(Matches._formClientId)) ? 'agents' : 'heroes'} below.</span>`;
+    : `<span class="muted" style="font-size:.78rem">Select ${Mechanics.termsFor(getClient(Matches._formClientId)).many} below.</span>`;
 };
 
 Matches.save = function (id) {
@@ -263,8 +263,10 @@ Matches.remove = function (id) {
 /* -- Bulk import (paste from a spreadsheet) --------------------------------- */
 Matches.bulkImport = function () {
   const c = activeClient();
-  const plural = Valorant.isClient(c) ? 'Agents' : 'Heroes';
-  const example = Valorant.isClient(c)
+  const plural = Mechanics.termsFor(c).plural;
+  const example = Apex.isClient(c)
+    ? '2026-07-10\tWin\tOlympus\tSkirmisher\tWraith\tGold II\tGold I\tWon final fight'
+    : Valorant.isClient(c)
     ? '2026-07-10\tWin\tAscent\tDuelist\tJett\tGold 3\tPlatinum 1\tWon opening duel'
     : Deadlock.isClient(c)
     ? '2026-07-10\tWin\t\t\tHaze\tOracle I\tOracle II\tWon lane'
@@ -272,7 +274,7 @@ Matches.bulkImport = function () {
   UI.modal(`
     <div class="modal-head"><h2>Bulk Import Matches</h2><button class="close-x" onclick="UI.closeModal()">&times;</button></div>
     <p class="muted" style="font-size:.82rem;margin-bottom:.4rem">Paste rows copied from a spreadsheet (tab-separated) for <b>${UI.escape(c.name)}</b>. One match per line, columns in order:</p>
-    <p class="muted" style="font-size:.76rem;margin-bottom:.4rem"><code>Date&#9;Result&#9;Map&#9;Role&#9;${plural}&#9;Rank Before&#9;Rank After&#9;Notes</code></p>
+    <p class="muted" style="font-size:.76rem;margin-bottom:.4rem"><code>Date&#9;Result&#9;Map&#9;${Apex.isClient(c) ? 'Class' : 'Role'}&#9;${plural}&#9;Rank Before&#9;Rank After&#9;Notes</code></p>
     <p class="muted" style="font-size:.76rem;margin-bottom:.8rem">Date is YYYY-MM-DD (defaults to today if blank). Result accepts Win/Loss/Draw or W/L/D. ${plural} are semicolon-separated within their column. Trailing columns can be left off.</p>
     <textarea id="m-bulk-text" style="min-height:220px;font-family:monospace;font-size:.82rem" oninput="Matches.bulkPreview()" placeholder="${UI.escape(example)}"></textarea>
     <div id="m-bulk-preview" class="muted" style="font-size:.78rem;margin-top:.5rem">&nbsp;</div>

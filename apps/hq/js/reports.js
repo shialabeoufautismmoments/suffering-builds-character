@@ -189,7 +189,7 @@ Reports.client = function (clientId) {
       ${c.aimTrainerExperience ? `<div><b>Aim trainer exp:</b> ${UI.escape(c.aimTrainerExperience)}</div>` : ''}
     </div>
     ${c.notes ? `<div class="summary-box">${UI.escape(c.notes)}</div>` : ''}
-    ${heroes.length ? `<div style="margin:6pt 0"><b style="font-size:9.5pt;color:#555">${Valorant.isClient(c) ? 'Agent' : 'Hero'} pool:</b> ${heroes.map(h => `<span class="chip">${UI.escape(h.name)}${h.main ? ' main' : ''}</span>`).join(' ')}</div>` : ''}
+    ${heroes.length ? `<div style="margin:6pt 0"><b style="font-size:9.5pt;color:#555">${Mechanics.termsFor(c).label} pool:</b> ${heroes.map(h => `<span class="chip">${UI.escape(h.name)}${h.main ? ' main' : ''}</span>`).join(' ')}</div>` : ''}
 
     <h2>Training Snapshot</h2>
     <div class="grid2">
@@ -224,8 +224,8 @@ Reports.client = function (clientId) {
     ${matches.length ? `<h2>${Mechanics.gameLabel(c)} Performance</h2>
       <div class="grid2" style="gap:4pt 18pt">
         <div>
-          <h3>By ${Valorant.isClient(c) ? 'Agent' : 'Hero'}</h3>
-          <table><thead><tr><th>${Valorant.isClient(c) ? 'Agent' : 'Hero'}</th><th style="width:36px">GP</th><th style="width:44px">W-L</th><th style="width:40px">Win%</th></tr></thead><tbody>
+          <h3>By ${Mechanics.termsFor(c).label}</h3>
+          <table><thead><tr><th>${Mechanics.termsFor(c).label}</th><th style="width:36px">GP</th><th style="width:44px">W-L</th><th style="width:40px">Win%</th></tr></thead><tbody>
           ${byHero.map(r => `<tr><td>${UI.escape(r.key)}</td><td>${r.total}</td>${owRow(r)}</tr>`).join('')}</tbody></table>
         </div>
         <div>

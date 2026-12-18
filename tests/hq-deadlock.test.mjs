@@ -8,6 +8,7 @@ const files = ['store', 'ui', 'deadlock', 'clients', 'waitlist', 'tracker', 'mat
 const scripts = await Promise.all([
   readFile(new URL('../apps/shared/deadlock-catalog.js', import.meta.url), 'utf8'),
   readFile(new URL('../apps/shared/valorant-catalog.js', import.meta.url), 'utf8'),
+  readFile(new URL('../apps/shared/apex-catalog.js', import.meta.url), 'utf8'),
   ...files.map(file => readFile(new URL('../apps/hq/js/' + file + '.js', import.meta.url), 'utf8')),
 ]);
 
@@ -20,7 +21,7 @@ function harness() {
     setTimeout() {}, clearTimeout() {}, requestAnimationFrame: fn => fn(),
   });
   const hq = vm.runInContext(scripts.join('\n') +
-    '\n({ DB, UI, Clients, Waitlist, Mechanics, Deadlock, Valorant, Matches, Tracker, Progress })', context);
+    '\n({ DB, UI, Clients, Waitlist, Mechanics, Deadlock, Valorant, Apex, Matches, Tracker, Progress })', context);
   Object.assign(hq.UI, {
     modal(html) { hq.modal = html; }, refresh() {}, updateClientPill() {}, closeModal() {}, toast() {},
   });
@@ -37,9 +38,10 @@ for (const [game, rank, heroes] of [
   ['Deadlock', 'Oracle VI', ['Mo & Krill', 'Haze']],
   ['Overwatch', 'Emerald 2', ['Lucio', 'Jetpack Cat', 'D.Mon']],
   ['Valorant', 'Ascendant 3', ['Deadlock', 'Jett', 'KAY/O']],
+  ['Apex Legends', 'Apex Predator', ['Wraith', 'Mirage', 'Ash']],
 ]) {
   test(`converting an applicant for ${game} fills the hero pool without guessing a main`, async () => {
-    const { hq: { DB, UI, Waitlist }, context } = harness();
+    const { hq: { DB, UI, Waitlist, Mechanics }, context } = harness();
     context.App = { nav() {} };
     Waitlist.items = [{ id: 'applicant', game, rank, role: heroes.join(', ') }];
     Waitlist.quickUpdate = async () => {};
@@ -49,6 +51,7 @@ for (const [game, rank, heroes] of [
     await conversion;
     const client = DB.clients.at(-1);
     assert.equal(client.rank, rank);
+    assert.deepEqual(Array.from(Mechanics.poolFor(client), hero => hero.name), heroes);
     assert.deepEqual(Array.from(client.heroes, hero => [hero.name, hero.main]), heroes.map(name => [name, false]));
   });
 }
@@ -147,9 +150,76 @@ test('Overwatch editor shares application options, handles both names and keeps 
   Clients.edit(ow.id);
   Clients.changeGame('Overwatch 2');
   assert.match(field('c-rank').outerHTML, /<option selected>Emerald 1</);
-  Clients.changeGame('Apex Legends');
+  Clients.changeGame('CS2');
   assert.match(field('c-rank').outerHTML, /<input id="c-rank"/);
   assert.equal(field('c-heroes').innerHTML, '');
+});
+
+test('Apex and Deadlock keep separate mains and removals for Mirage and Wraith', () => {
+  const { hq, dl, field } = harness();
+  const { Clients, Mechanics } = hq;
+  dl.heroes = [{ name: 'Mirage', main: true }, { name: 'Wraith', main: false }];
+  Clients.edit(dl.id);
+  field('c-name').value = dl.name;
+  field('c-rank').value = 'Oracle VI';
+  field('c-game').value = 'Apex Legends';
+  Clients.changeGame('Apex Legends');
+  assert.match(field('c-heroes').innerHTML, /Add a Legend/);
+  for (const name of ['Mirage', 'Wraith', 'Wraith']) Clients.editHero(name, 'add');
+  Clients.editHero('Wraith', 'main');
+  field('c-rank').value = 'Master';
+  Clients.save(dl.id);
+  const pool = game => Array.from(Mechanics.poolFor({ ...dl, game }), h => [h.name, h.main]);
+  assert.deepEqual(pool('Apex Legends'), [['Mirage', false], ['Wraith', true]]);
+  assert.deepEqual(pool('Deadlock'), [['Mirage', true], ['Wraith', false]]);
+  Mechanics.toggleMain('Mirage');
+  Mechanics.removeHero('Wraith');
+  assert.deepEqual(pool('Apex Legends'), [['Mirage', true]]);
+  assert.deepEqual(pool('Deadlock'), [['Mirage', true], ['Wraith', false]]);
+  Mechanics.addHero('Wraith');
+  assert.deepEqual(pool('Apex Legends'), [['Mirage', true], ['Wraith', false]]);
+  assert.deepEqual(pool('Overwatch'), []);
+});
+
+test('Apex classes, standalone ranks, match logs and progression use the shared catalog', () => {
+  const { hq, field, context } = harness();
+  const { DB, Clients, Apex, Mechanics, Progress, Tracker, Matches, UI } = hq;
+  const c = { id: 'apex', game: 'Apex Legends', name: 'Test', rank: 'Apex Predator', heroes: [] };
+  DB.clients.push(c);
+  DB.activeClientId = c.id;
+  assert.equal(new Set(Apex.heroes.map(h => h.name)).size, 28);
+  assert.equal(Apex.roles.length, 5);
+  assert.equal(Apex.ranks.length, 26);
+  Apex.ranks.forEach((rank, i) => assert.equal(Progress.rankToNum(rank, c), i + 1));
+  assert.equal(Progress.rankToNum('Unranked', c), null);
+  assert.equal(Progress.rankToNum('Diamond 1', c), 24);
+  assert.equal(Progress.rankToNum('Master', c), 25);
+  Clients.edit(c.id);
+  assert.equal((hq.modal.match(/>Apex Predator</g) || []).length, 1);
+  assert.match(hq.modal, /<option selected>Apex Predator</);
+  assert.doesNotMatch(hq.modal, /Master IV|>Tracer<|>Haze<|>Jett</);
+  Mechanics.addHero('Axle');
+  assert.match(Tracker.dashboardHtml(c), /Apex Legends pool[\s\S]*Axle/);
+  const view = {};
+  UI.renderers.mechanics(view);
+  assert.match(view.innerHTML, /Skirmisher/);
+  assert.doesNotMatch(view.innerHTML, /Haze|Tracer|Jett/);
+  field('m-role').value = 'Recon';
+  Matches.edit();
+  assert.match(hq.modal, /Rookie IV/);
+  assert.match(field('m-role-heroes').innerHTML, /Sparrow/);
+  assert.doesNotMatch(field('m-role-heroes').innerHTML, /Wraith|Tracer/);
+  const row = Matches.parseBulkLine('2026-12-01\tW\tOlympus\trecon\tbloodhound\tdiamond2\tDiamond 1');
+  assert.equal(row.heroes[0], 'Bloodhound');
+  assert.equal(row.role, 'Recon');
+  assert.equal(row.rankBefore, 'Diamond II');
+  DB.matches.push({ ...row, clientId: c.id }, { ...row, clientId: c.id, rankAfter: 'Master' });
+  let ticks;
+  context.Telemetry = { drawChart(id, data, labels) {
+    if (id === 'pg-rank') ticks = Array.from(data, d => labels[d.y - 1]);
+  } };
+  Progress.renderClientView({}, c);
+  assert.deepEqual(ticks, ['Diamond I', 'Master']);
 });
 
 test('Valorant agents, role filters, match ranks and progress stay separate from the other games', () => {

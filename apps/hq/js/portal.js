@@ -108,7 +108,7 @@ Portal.build = function (clientId) {
       <div class="tiles"><div class="tile"><div class="l">Win Rate</div><div class="v a">${rec.winrate}%</div></div>
         <div class="tile"><div class="l">Record</div><div class="v">${rec.w}-${rec.l}-${rec.d}</div></div>
         <div class="tile"><div class="l">Games</div><div class="v">${rec.total}</div></div></div>
-      <div class="card"><h3>By ${Valorant.isClient(c) ? 'Agent' : 'Hero'}</h3>${statTable(byHero, Valorant.isClient(c) ? 'Agent' : 'Hero')}</div>
+      <div class="card"><h3>By ${Mechanics.termsFor(c).label}</h3>${statTable(byHero, Mechanics.termsFor(c).label)}</div>
       <div class="card"><h3>By Map</h3>${statTable(byMap, 'Map')}</div>` : '<div class="card muted">No matches logged yet.</div>';
 
   const vodsSec = vds.length ? vds.map(v => `<div class="card">

@@ -216,8 +216,7 @@ function setupCoachingIntake(site, overwatch) {
   function validateField(field) {
     const error = document.getElementById(`error-${field.name}`);
     let message = "";
-    if (field.validity.valueMissing && field === hero) message = game.value === "Valorant"
-      ? "Select at least one agent." : "Select at least one hero.";
+    if (field.validity.valueMissing && field === hero) message = `Select at least one ${active.singular}.`;
     else if (field.validity.valueMissing) message = `${labels[field.name] || "This field"} is required.`;
     else if (field.validity.typeMismatch) message = "Enter a complete link beginning with http:// or https://.";
     else if (!field.validity.valid) message = "Check this field and try again.";
@@ -241,9 +240,13 @@ function setupCoachingIntake(site, overwatch) {
   const hero = document.getElementById("coaching-hero-picker");
   const picks = document.getElementById("coaching-hero-picks");
   const drafts = new Map();
-  if (overwatch) drafts.set("Overwatch", { catalog: overwatch, rank: "", heroes: new Map() });
-  if (typeof Deadlock !== "undefined") drafts.set("Deadlock", { catalog: Deadlock, rank: "", heroes: new Map() });
-  if (typeof Valorant !== "undefined") drafts.set("Valorant", { catalog: Valorant, rank: "", heroes: new Map() });
+  function register(game, catalog, singular, plural, prompt) {
+    drafts.set(game, { catalog, singular, plural, prompt, rank: "", heroes: new Map() });
+  }
+  if (overwatch) register("Overwatch", overwatch, "hero", "Heroes", "Select a hero");
+  if (typeof Deadlock !== "undefined") register("Deadlock", Deadlock, "hero", "Heroes", "Select a hero");
+  if (typeof Valorant !== "undefined") register("Valorant", Valorant, "agent", "Agents", "Select an agent");
+  if (typeof Apex !== "undefined") register("Apex Legends", Apex, "Legend", "Legends", "Select a Legend");
   let active;
   const heroList = () => [...active.heroes.keys()].join(", ");
 
@@ -260,6 +263,7 @@ function setupCoachingIntake(site, overwatch) {
         rankPicker.append(group);
       }
       if (catalog.topRank) rankPicker.append(new Option(catalog.topRank));
+      for (const name of catalog.standaloneRanks || []) rankPicker.append(new Option(name));
       rankPicker.value = active.rank;
       hero.replaceChildren(new Option("", ""));
       const groups = new Map();
@@ -287,17 +291,14 @@ function setupCoachingIntake(site, overwatch) {
       document.getElementById(`error-${text.name}`).textContent = "";
     }
     picks.hidden = !active;
-    document.getElementById("coaching-role-label").textContent = !active ? "Role / heroes"
-      : game.value === "Valorant" ? "Agents" : "Heroes";
+    document.getElementById("coaching-role-label").textContent = active?.plural || "Role / heroes";
   }
 
   function renderHeroPicks() {
     const selectedHeroes = active.heroes;
     hero.value = "";
     hero.required = !selectedHeroes.size;
-    hero.options[0].textContent = game.value === "Valorant"
-      ? (hero.required ? "Select an agent" : "Add another agent")
-      : (hero.required ? "Select a hero" : "Add another hero");
+    hero.options[0].textContent = hero.required ? active.prompt : `Add another ${active.singular}`;
     const list = heroList();
     for (const option of hero.options) {
       if (option.value) option.disabled = selectedHeroes.has(option.value) ||

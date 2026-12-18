@@ -8,8 +8,8 @@ const Progress = {};
 // Higher values are better. Deadlock divisions ascend, Overwatch divisions descend.
 Progress.rankToNum = function (txt, client) {
   if (!txt) return null;
-  if (Deadlock.isClient(client)) return Deadlock.rankNumber(txt);
-  if (Valorant.isClient(client)) return Valorant.rankNumber(txt);
+  const catalog = Mechanics.catalogFor(client);
+  if (catalog?.rankNumber) return catalog.rankNumber(txt);
   const t = String(txt).toLowerCase();
   const tiers = Mechanics.overwatch?.tiers;
   if (!tiers) return null;

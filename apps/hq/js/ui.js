@@ -9,13 +9,14 @@ UI.rankField = function (id, client, value = '', placeholder = 'e.g. Diamond 3')
   if (!catalog?.tiers) return `<input id="${id}" value="${UI.escape(value)}" placeholder="${UI.escape(placeholder)}">`;
   const rank = catalog.canonicalRank ? catalog.canonicalRank(value) : String(value ?? '').trim();
   const option = name => `<option${name === rank ? ' selected' : ''}>${UI.escape(name)}</option>`;
-  const custom = rank && rank !== catalog.unranked && rank !== catalog.topRank && !catalog.tiers.some(tier =>
+  const standalone = catalog.standaloneRanks || (catalog.topRank ? [catalog.topRank] : []);
+  const custom = rank && rank !== catalog.unranked && !standalone.includes(rank) && !catalog.tiers.some(tier =>
     catalog.divisions.some(div => rank === tier + ' ' + div));
   return `<select id="${id}">
     <option value="">Select rank</option>
     ${custom ? option(rank) : ''}${option(catalog.unranked)}
     ${catalog.tiers.map(tier => `<optgroup label="${UI.escape(tier)}">${catalog.divisions.map(div => option(tier + ' ' + div)).join('')}</optgroup>`).join('')}
-    ${catalog.topRank ? option(catalog.topRank) : ''}
+    ${standalone.map(option).join('')}
   </select>`;
 };
 

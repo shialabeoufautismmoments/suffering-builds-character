@@ -125,7 +125,7 @@ Waitlist.edit = function (id = '') {
     <div class="row">
       <label class="field"><span>Game</span><input id="l-game" value="${f('game', 'Overwatch 2')}"></label>
       <label class="field"><span>Rank</span><input id="l-rank" value="${f('rank')}" placeholder="e.g. Diamond"></label>
-      <label class="field"><span>${Valorant.isClient(lead) ? 'Agents' : 'Role / heroes'}</span><input id="l-role" value="${f('role')}"></label>
+      <label class="field"><span>${Apex.isClient(lead) || Valorant.isClient(lead) ? Mechanics.termsFor(lead).plural : 'Role / heroes'}</span><input id="l-role" value="${f('role')}"></label>
     </div>
     <div class="row">
       <label class="field"><span>Service</span><input id="l-service" value="${f('service')}"></label>
@@ -218,7 +218,7 @@ Waitlist.convert = function (id) {
     if (Mechanics.catalogFor(client)) {
       // The application stores the selected names in the existing role / heroes field.
       const names = client.role.split(',').map(name => Mechanics.hero(name, client)?.name).filter(Boolean);
-      client.heroes = Array.from(new Set(names), name => ({ name, main: false }));
+      client.heroes = Array.from(new Set(names), name => Mechanics.poolEntry(name, client));
     }
     if (typeof Referrals !== 'undefined') client.referralCode = Referrals.codeCandidate(client);
     DB.clients.push(client);

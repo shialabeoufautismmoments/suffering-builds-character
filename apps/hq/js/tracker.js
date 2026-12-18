@@ -31,12 +31,12 @@ Tracker.dashboardHtml = function (c) {
   if (Mechanics.catalogFor(c)) {
     const pool = Mechanics.poolFor(c);
     heroCard = `<div class="card mb">
-      <div class="card-head"><h2>${Mechanics.gameLabel(c)} ${Valorant.isClient(c) ? 'agent' : 'hero'} pool</h2>
+      <div class="card-head"><h2>${Apex.isClient(c) ? 'Apex Legends' : Mechanics.gameLabel(c) + ' ' + Mechanics.termsFor(c).noun} pool</h2>
         <button class="btn btn-sm" onclick="App.nav('mechanics')">Edit in Mechanics</button>
       </div>
       ${pool.length ? `<div class="hero-pool">${pool.map(hero => `
         <span class="hero-chip">${UI.escape(Mechanics.hero(hero.name, c)?.displayName || hero.name)}${hero.main ? '<strong class="text-accent">Main</strong>' : ''}</span>`).join('')}</div>`
-        : `<p class="muted">Add ${Valorant.isClient(c) ? 'agents' : 'heroes'} in the client profile or Mechanics.</p>`}
+        : `<p class="muted">Add ${Mechanics.termsFor(c).many} in the client profile or Mechanics.</p>`}
     </div>`;
     if (!Mechanics.usesOverwatchProfile(c)) return heroCard;
   }

@@ -284,6 +284,7 @@ Clients.openArchived = function (id) {
 };
 
 Clients.gameKey = client => Deadlock.isClient(client) ? 'Deadlock' : Valorant.isClient(client) ? 'Valorant'
+  : Apex.isClient(client) ? 'Apex Legends'
   : Mechanics.isOverwatch(client) ? 'Overwatch 2' : client?.game || 'Overwatch 2';
 
 Clients.changeGame = function (game) {
@@ -309,9 +310,10 @@ Clients.heroEditor = function () {
       const group = options.filter(h => h.role === role);
       return group.length ? `<optgroup label="${role}">${group.map(option).join('')}</optgroup>` : '';
     }).join('');
-  return `<label class="field"><span>${Valorant.isClient(client) ? 'Agent' : 'Hero'} pool</span>
+  const terms = Mechanics.termsFor(client);
+  return `<label class="field"><span>${terms.label} pool</span>
     <select id="c-add-hero" onchange="Clients.editHero(this.value, 'add')">
-      <option value="">Add ${Valorant.isClient(client) ? 'an agent' : 'a hero'}…</option>
+      <option value="">Add ${terms.article}…</option>
       ${heroOptions}
     </select></label>
     ${pool.length ? `<div class="hero-pool mb">${pool.map(h => `
@@ -323,9 +325,10 @@ Clients.heroEditor = function () {
 
 Clients.editHero = function (name, action) {
   const pool = Clients.pendingHeroes;
-  const hero = pool.find(h => Mechanics.heroKey(h.name) === Mechanics.heroKey(name));
-  const catalog = Mechanics.catalogFor({ game: Clients.editingGame });
-  if (action === 'add' && !hero && catalog?.heroes.some(h => h.name === name)) pool.push({ name, main: false });
+  const client = { game: Clients.editingGame, heroes: pool };
+  const hero = Mechanics.poolFor(client).find(h => Mechanics.heroKey(h.name) === Mechanics.heroKey(name));
+  const catalog = Mechanics.catalogFor(client);
+  if (action === 'add' && !hero && catalog?.heroes.some(h => h.name === name)) pool.push(Mechanics.poolEntry(name, client));
   if (action === 'main' && hero) hero.main = !hero.main;
   if (action === 'remove' && hero) pool.splice(pool.indexOf(hero), 1);
   document.getElementById('c-heroes').innerHTML = Clients.heroEditor();
