@@ -1,5 +1,5 @@
 /* =============================================================================
-   MECHANICS BRIDGE -map an Overwatch hero pool to aim-training emphasis,
+   MECHANICS BRIDGE -map a client's hero pool to aim-training emphasis,
    then auto-generate a targeted KovaaK's routine.
 
    Hero scores are coaching heuristics on a 0- scale:
@@ -42,15 +42,28 @@ const SCENARIO_CATALOG = [
   { name: '1wall6targets TS',                   category: 'Switching', subcategory: 'Stability',  movement: false },
 ];
 
-Mechanics.hero = (name) => HEROES.find(h => h.name === name);
+Mechanics.heroesFor = (client = activeClient()) => Deadlock.isClient(client) ? Deadlock.heroes : HEROES;
+Mechanics.heroKey = name => String(name ?? '').trim().toLowerCase();
+Mechanics.hero = function (name, client) {
+  const key = Mechanics.heroKey(name);
+  return Mechanics.heroesFor(client).find(hero => Mechanics.heroKey(hero.name) === key);
+};
+
+// Keep a client's saved heroes when switching games. Older custom names
+// belong to the original pool, which predates Deadlock support.
+Mechanics.poolFor = function (client) {
+  const deadlock = !!Deadlock.isClient(client);
+  const names = new Set(Deadlock.heroes.map(hero => Mechanics.heroKey(hero.name)));
+  return (client.heroes || []).filter(hero => names.has(Mechanics.heroKey(hero.name)) === deadlock);
+};
 
 /* -- Profile computation ---------------------------------------------------- */
 Mechanics.profile = function (client) {
-  const pool = client.heroes || [];
+  const pool = Mechanics.poolFor(client);
   const totals = { Clicking: 0, Tracking: 0, Switching: 0 };
   let mvtWeight = 0, poolWeight = 0;
   pool.forEach(h => {
-    const hero = Mechanics.hero(h.name);
+    const hero = Mechanics.hero(h.name, client);
     if (!hero) return;
     const w = h.main ? 2 : 1;
     poolWeight += w;
@@ -81,18 +94,27 @@ Mechanics.summary = function (client, prof) {
 UI.renderers.mechanics = function (el) {
   if (UI.requireClient(el, 'Mechanics')) return;
   const c = activeClient();
-  c.heroes ||= [];
+  const heroes = Mechanics.heroesFor(c);
+  const pool = Mechanics.poolFor(c);
   const prof = Mechanics.profile(c);
 
-  const poolChips = c.heroes.length ? c.heroes.map(h => {
-    const hero = Mechanics.hero(h.name) || { role: 'Damage' };
-    const col = ROLE_COLOR[hero.role] || '#888';
+  const poolChips = pool.length ? pool.map(h => {
+    const hero = Mechanics.hero(h.name, c);
+    const col = ROLE_COLOR[hero?.role] || 'var(--accent)';
     return `<span class="hero-chip" style="border-color:${col}">
       <span class="hero-dot" style="background:${col}"></span>${UI.escape(h.name)}
       <button class="hero-star ${h.main ? 'on' : ''}" title="Mark as main (2x weight)" onclick="Mechanics.toggleMain('${UI.attr(h.name)}')">main</button>
       <button class="hero-x" title="Remove" onclick="Mechanics.removeHero('${UI.attr(h.name)}')">x</button>
     </span>`;
   }).join('') : '<span class="muted" style="font-size:.84rem">No heroes yet -add this client\'s hero pool below.</span>';
+
+  const heroButton = h => `<button type="button" class="mini-hero" onclick="Mechanics.addHero(this.textContent)">${UI.escape(h.name)}</button>`;
+  const quickAdd = Deadlock.isClient(c)
+    ? heroes.map(heroButton).join('')
+    : Object.keys(ROLE_COLOR).map(role =>
+      `<span class="muted" style="font-size:.74rem;color:${ROLE_COLOR[role]}">${role}:</span> ` +
+      heroes.filter(h => h.role === role).map(heroButton).join('')
+    ).join('<div style="height:.35rem"></div>');
 
   const bar = (k) => {
     const p = Math.round((prof.pct[k] || 0) * 100);
@@ -117,14 +139,11 @@ UI.renderers.mechanics = function (el) {
         <div class="flex gap-sm">
           <div class="autofill-wrap" style="flex:1">
             <input id="hero-input" list="hero-list" placeholder="Add hero (type to search)..." onkeydown="if(event.key==='Enter')Mechanics.addFromInput()">
-            <datalist id="hero-list">${HEROES.map(h => `<option value="${UI.escape(h.name)}">${h.role} -${UI.escape(h.aim)}</option>`).join('')}</datalist>
+            <datalist id="hero-list">${heroes.map(h => `<option value="${UI.escape(h.name)}">${UI.escape([h.role, h.aim].filter(Boolean).join(' - '))}</option>`).join('')}</datalist>
           </div>
           <button class="btn btn-primary" onclick="Mechanics.addFromInput()">Add</button>
         </div>
-        <div class="role-quickadd mt-sm">
-          ${['Tank', 'Damage', 'Support'].map(r => `<span class="muted" style="font-size:.74rem;color:${ROLE_COLOR[r]}">${r}:</span> ` +
-            HEROES.filter(h => h.role === r).map(h => `<button class="mini-hero" onclick="Mechanics.addHero('${UI.attr(h.name)}')">${UI.escape(h.name)}</button>`).join('')).join('<div style="height:.35rem"></div>')}
-        </div>
+        <div class="role-quickadd mt-sm">${quickAdd}</div>
       </div>
 
       <div class="card">
@@ -159,11 +178,14 @@ Mechanics.addFromInput = function () {
   if (input && input.value.trim()) { Mechanics.addHero(input.value.trim()); input.value = ''; }
 };
 Mechanics.addHero = function (name) {
-  const hero = Mechanics.hero(name);
-  if (!hero) { UI.toast(`"${name}" isn't a recognised hero.`, 'bad'); return; }
   const c = activeClient();
+  const hero = Mechanics.hero(name, c);
+  if (!hero) { UI.toast(`"${name}" isn't a recognised hero.`, 'bad'); return; }
   c.heroes ||= [];
-  if (c.heroes.some(h => h.name === hero.name)) { UI.toast(`${hero.name} already in pool.`); return; }
+  if (c.heroes.some(h => Mechanics.heroKey(h.name) === Mechanics.heroKey(hero.name))) {
+    UI.toast(`${hero.name} already in pool.`);
+    return;
+  }
   c.heroes.push({ name: hero.name, main: false });
   saveDB();
   UI.refresh();
@@ -204,10 +226,10 @@ Mechanics.pickScenarios = function (category, preferMovement, count) {
 
 Mechanics.generate = function () {
   const c = activeClient();
-  if (!c.heroes || !c.heroes.length) { UI.toast('Add heroes first.', 'bad'); return; }
+  const prof = Mechanics.profile(c);
+  if (!prof.poolWeight) { UI.toast('Add heroes first.', 'bad'); return; }
   const minutes = parseInt(document.getElementById('gen-minutes').value) || 30;
   const mode = document.getElementById('gen-mode').value;
-  const prof = Mechanics.profile(c);
 
   // Category weights ->rep allocation.
   const cats = ['Clicking', 'Tracking', 'Switching'];

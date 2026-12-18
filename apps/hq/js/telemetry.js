@@ -516,7 +516,7 @@ Telemetry.reversePR = function () {
 };
 
 /* -- Minimal dependency-free line chart ------------------------------------- */
-Telemetry.drawChart = function (canvasId, data) {
+Telemetry.drawChart = function (canvasId, data, rankLabels = null) {
   const cv = document.getElementById(canvasId);
   if (!cv || !data.length) return;
   const dpr = window.devicePixelRatio || 1;
@@ -524,7 +524,7 @@ Telemetry.drawChart = function (canvasId, data) {
   cv.width = cssW * dpr; cv.height = cssH * dpr;
   const ctx = cv.getContext('2d');
   ctx.scale(dpr, dpr);
-  const pad = { l: 44, r: 12, t: 12, b: 26 }, W = cssW, H = cssH;
+  const pad = { l: rankLabels ? 94 : 44, r: 12, t: 12, b: 26 }, W = cssW, H = cssH;
   const ys = data.map(d => d.y);
   let min = Math.min(...ys), max = Math.max(...ys);
   if (min === max) { min -= 1; max += 1; }
@@ -534,10 +534,13 @@ Telemetry.drawChart = function (canvasId, data) {
   ctx.clearRect(0, 0, W, H);
   // gridlines + y labels
   ctx.strokeStyle = '#222a33'; ctx.fillStyle = '#6b7682'; ctx.font = '10px Consolas'; ctx.lineWidth = 1;
-  for (let g = 0; g <= 4; g++) {
-    const v = min + (max - min) * g / 4, y = Y(v);
+  const steps = rankLabels ? Math.min(4, max - min) : 4;
+  for (let g = 0; g <= steps; g++) {
+    const tick = min + (max - min) * g / steps;
+    const v = rankLabels ? Math.round(tick) : tick, y = Y(v);
+    if (rankLabels && !rankLabels[v - 1]) continue;
     ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(W - pad.r, y); ctx.stroke();
-    ctx.fillText(v.toFixed(0), 6, y + 3);
+    ctx.fillText(rankLabels ? rankLabels[v - 1] : v.toFixed(0), 6, y + 3);
   }
   // area fill
   const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#e8833a';

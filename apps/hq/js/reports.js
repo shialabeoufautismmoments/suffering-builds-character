@@ -162,9 +162,9 @@ Reports.client = function (clientId) {
   const byHero = Matches.groupStats(matches, m => m.heroes).slice(0, 8);
   const byMap = Matches.groupStats(matches, m => [m.map]).slice(0, 8);
   const sessions = clientSessions(c.id).slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-  const heroes = c.heroes || [];
+  const heroes = Mechanics.poolFor(c);
   const devPlan = typeof Plans !== 'undefined' ? Plans.current(c) : null;
-  const trackerStats = c.trackerStats || null;
+  const trackerStats = Deadlock.isClient(c) ? null : c.trackerStats || null;
   const owRow = (r) => `<td>${r.w}-${r.l}</td><td>${r.w + r.l ? r.winrate + '%' : '-'}</td>`;
 
   const playlistBlocks = pls.map(p => `
@@ -221,7 +221,7 @@ Reports.client = function (clientId) {
         <div><b>Damage / 10:</b> ${trackerStats.adr ?? '-'}</div><div><b>Healing / 10:</b> ${trackerStats.acs ?? '-'}</div>
       </div>` : ''}
 
-    ${matches.length ? `<h2>Overwatch Performance</h2>
+    ${matches.length ? `<h2>${Deadlock.isClient(c) ? 'Deadlock' : 'Overwatch'} Performance</h2>
       <div class="grid2" style="gap:4pt 18pt">
         <div>
           <h3>By Hero</h3>

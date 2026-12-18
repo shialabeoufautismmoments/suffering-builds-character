@@ -1,11 +1,12 @@
 /* =============================================================================
-   MATCHES -Overwatch match/scrim tracker, per-hero & per-map analytics,
+   MATCHES -match/scrim tracker, per-hero & per-map analytics,
    and a reusable Map Playbook knowledge base.
    ============================================================================= */
 const Matches = {};
 
 const OW_MAPS = [];
-const MAP_MODE = {};
+const OW_ROLES = ['Tank', 'Damage', 'Support'];
+const MAP_MODE = Object.create(null);
 const RESULT_COLOR = { Win: 'var(--good)', Loss: 'var(--bad)', Draw: 'var(--text-muted)' };
 
 Matches._formHeroes = [];
@@ -42,7 +43,7 @@ Matches.canonicalize = function (value, list) {
 // stats across separate rows. Pass a canonicalList to also normalize the
 // displayed spelling to match HQ's own naming.
 Matches.groupStats = function (matches, keyFn, canonicalList) {
-  const groups = {};
+  const groups = Object.create(null);
   matches.forEach(m => {
     (keyFn(m) || []).forEach(raw => {
       const k = (raw || '').trim();
@@ -86,21 +87,22 @@ Matches.mapSortControl = function () {
 UI.renderers.matches = function (el) {
   if (UI.requireClient(el, 'Matches')) return;
   const c = activeClient();
+  const deadlock = Deadlock.isClient(c);
   const ms = clientMatches(c.id).slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || b.createdAt.localeCompare(a.createdAt));
   const rec = Matches.record(ms);
-  const byHero = Matches.groupStats(ms, m => m.heroes, typeof HEROES !== 'undefined' ? HEROES.map(h => h.name) : null);
-  const mapNames = OW_MAPS.map(x => x.name);
+  const byHero = Matches.groupStats(ms, m => m.heroes, Mechanics.heroesFor(c).map(h => h.name));
+  const mapNames = deadlock ? null : OW_MAPS.map(x => x.name);
   const byMap = Matches.sortMapStats(Matches.groupStats(ms, m => [m.map], mapNames).map(row => {
     const sample = ms.find(match => match.mode && Matches.canonicalize(match.map, mapNames).toLowerCase() === row.key.toLowerCase());
-    return { ...row, mode: MAP_MODE[row.key] || sample?.mode || '' };
+    return { ...row, mode: (!deadlock && MAP_MODE[row.key]) || sample?.mode || '' };
   }));
-  const byRole = Matches.groupStats(ms, m => [m.role], ['Tank', 'Damage', 'Support']);
+  const byRole = Matches.groupStats(ms, m => [m.role], deadlock ? null : OW_ROLES);
 
   el.innerHTML = `
     <div class="page-head">
-      <div><h1>Matches</h1><div class="sub">Overwatch match & scrim log for <b>${UI.escape(c.name)}</b>.</div></div>
+      <div><h1>Matches</h1><div class="sub">${deadlock ? 'Deadlock' : 'Overwatch'} match & scrim log for <b>${UI.escape(c.name)}</b>.</div></div>
       <div class="flex gap-sm">
-        <button class="btn" onclick="Matches.playbook()">Map Playbook</button>
+        ${deadlock ? '' : '<button class="btn" onclick="Matches.playbook()">Map Playbook</button>'}
         <button class="btn" onclick="Matches.bulkImport()">Bulk Import</button>
         <button class="btn btn-primary" onclick="Matches.edit()">+ Log Match</button>
       </div>
@@ -128,7 +130,7 @@ UI.renderers.matches = function (el) {
     </div>
 
     <div class="card">
-      <div class="card-head"><h2>Match Log</h2>${byRole.length > 1 ? `<span class="muted" style="font-size:.78rem">${byRole.map(r => `${r.key}: ${r.winrate}%`).join(' - ')}</span>` : ''}</div>
+      <div class="card-head"><h2>Match Log</h2>${byRole.length > 1 ? `<span class="muted" style="font-size:.78rem">${byRole.map(r => `${UI.escape(r.key)}: ${r.winrate}%`).join(' - ')}</span>` : ''}</div>
       <table class="data"><thead><tr><th>Date</th><th>Result</th><th>Map</th><th>Role</th><th>Heroes</th><th>Rank</th><th></th></tr></thead><tbody>
       ${ms.map(m => `<tr>
         <td class="muted">${UI.fmtDate(m.date)}${m.type && m.type !== 'Competitive' ? ` <span class="pill">${UI.escape(m.type)}</span>` : ''}${m.source === 'client-app' ? ' <span class="pill">CLIENT</span>' : ''}</td>
@@ -163,10 +165,19 @@ Matches.statTable = function (rows, label, sub) {
 /* -- Add / edit ------------------------------------------------------------- */
 Matches.edit = function (id) {
   const m = id ? DB.matches.find(x => x.id === id) : null;
-  Matches._formHeroes = m ? (m.heroes || []).slice() : [];
+  const c = m ? getClient(m.clientId) : activeClient();
+  const deadlock = Deadlock.isClient(c);
+  Matches._formHeroes = (m?.heroes || []).slice();
+  if (deadlock && Matches._formHeroes.length) {
+    const names = Mechanics.heroesFor(c).map(h => h.name);
+    Matches._formHeroes = Matches._formHeroes.map(name => Matches.canonicalize(name, names));
+  }
   const f = (k, d = '') => UI.escape(m ? (m[k] ?? d) : d);
+  const rankField = (key, placeholder) => deadlock
+    ? Deadlock.rankSelect('m-' + key, m?.[key] ?? '')
+    : `<input id="m-${key}" value="${f(key)}" placeholder="${placeholder}">`;
 
-  const modes = [...new Set(OW_MAPS.map(x => x.mode))];
+  const modes = deadlock ? [] : [...new Set(OW_MAPS.map(x => x.mode))];
   const mapOpts = modes.map(mode => `<optgroup label="${mode}">${OW_MAPS.filter(x => x.mode === mode).map(x => `<option ${m && m.map === x.name ? 'selected' : ''}>${UI.escape(x.name)}</option>`).join('')}</optgroup>`).join('');
 
   UI.modal(`
@@ -177,16 +188,20 @@ Matches.edit = function (id) {
       <label class="field"><span>Result</span><select id="m-result">${['Win', 'Loss', 'Draw'].map(r => `<option ${m && m.result === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label>
     </div>
     <div class="row">
-      <label class="field"><span>Role</span><select id="m-role" onchange="Matches.renderRoleHeroes()"><option value="">-</option>${['Tank', 'Damage', 'Support'].map(r => `<option ${m && m.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select></label>
-      <label class="field"><span>Map</span><select id="m-map"><option value="">-</option>${mapOpts}</select></label>
+      <label class="field"><span>Role</span>${deadlock
+        ? `<input id="m-role" value="${f('role')}" placeholder="Optional">`
+        : `<select id="m-role" onchange="Matches.renderRoleHeroes()"><option value="">-</option>${OW_ROLES.map(r => `<option ${m && m.role === r ? 'selected' : ''}>${r}</option>`).join('')}</select>`}</label>
+      <label class="field"><span>Map</span>${deadlock
+        ? `<input id="m-map" value="${f('map')}" placeholder="Optional">`
+        : `<select id="m-map"><option value="">-</option>${mapOpts}</select>`}</label>
     </div>
     <label class="field"><span>Heroes played</span>
       <div id="m-hero-chips" class="hero-pool" style="margin-bottom:.4rem"></div>
-      <div id="m-role-heroes" class="role-quickadd" style="max-height:96px"></div>
+      <div id="m-role-heroes" class="role-quickadd" style="max-height:${deadlock ? 168 : 96}px"></div>
     </label>
     <div class="row">
-      <label class="field"><span>Rank before</span><input id="m-rankBefore" value="${f('rankBefore')}" placeholder="e.g. Diamond 3"></label>
-      <label class="field"><span>Rank after</span><input id="m-rankAfter" value="${f('rankAfter')}" placeholder="e.g. Diamond 2"></label>
+      <label class="field"><span>Rank before</span>${rankField('rankBefore', 'e.g. Diamond 3')}</label>
+      <label class="field"><span>Rank after</span>${rankField('rankAfter', 'e.g. Diamond 2')}</label>
       <label class="field"><span>Replay code</span><input id="m-replayCode" value="${f('replayCode')}" placeholder="ABC123"></label>
     </div>
     <label class="field"><span>Enemy comp / notes</span><textarea id="m-notes" placeholder="What happened, key mistakes, matchup notes...">${f('notes')}</textarea></label>
@@ -196,14 +211,14 @@ Matches.edit = function (id) {
     </div>`, { wide: true });
 
   Matches.renderFormHeroes();
-  Matches.renderRoleHeroes();
+  Matches.renderRoleHeroes(c);
 };
 
-Matches.renderRoleHeroes = function () {
-  const role = document.getElementById('m-role').value;
+Matches.renderRoleHeroes = function (c = activeClient()) {
+  const role = Deadlock.isClient(c) ? '' : document.getElementById('m-role').value;
   const box = document.getElementById('m-role-heroes');
-  const pool = (typeof HEROES !== 'undefined' ? HEROES : []).filter(h => !role || h.role === role);
-  box.innerHTML = pool.map(h => `<button type="button" class="mini-hero" onclick="Matches.toggleFormHero('${UI.attr(h.name)}')">${UI.escape(h.name)}</button>`).join('');
+  const pool = Mechanics.heroesFor(c).filter(h => !role || h.role === role);
+  box.innerHTML = pool.map(h => `<button type="button" class="mini-hero" onclick="Matches.toggleFormHero(this.textContent)">${UI.escape(h.name)}</button>`).join('');
 };
 Matches.toggleFormHero = function (name) {
   const i = Matches._formHeroes.indexOf(name);
@@ -213,20 +228,23 @@ Matches.toggleFormHero = function (name) {
 Matches.renderFormHeroes = function () {
   const box = document.getElementById('m-hero-chips');
   box.innerHTML = Matches._formHeroes.length
-    ? Matches._formHeroes.map(n => `<span class="hero-chip"><span class="hero-dot" style="background:var(--accent)"></span>${UI.escape(n)}<button class="hero-x" onclick="Matches.toggleFormHero('${UI.attr(n)}')">x</button></span>`).join('')
-    : '<span class="muted" style="font-size:.78rem">Pick a role, then click heroes below.</span>';
+    ? Matches._formHeroes.map(n => `<span class="hero-chip"><span class="hero-dot" style="background:var(--accent)"></span>${UI.escape(n)}<button type="button" class="hero-x" aria-label="Remove ${UI.escape(n)}" data-hero="${UI.escape(n)}" onclick="Matches.toggleFormHero(this.dataset.hero)">x</button></span>`).join('')
+    : '<span class="muted" style="font-size:.78rem">Select heroes below.</span>';
 };
 
 Matches.save = function (id) {
+  const match = id ? DB.matches.find(x => x.id === id) : null;
+  const c = match ? getClient(match.clientId) : activeClient();
   const get = k => document.getElementById('m-' + k).value.trim();
   const map = get('map');
+  const mode = Deadlock.isClient(c) ? match?.mode || '' : MAP_MODE[map] || '';
   const data = {
     date: get('date') || UI.today(), type: get('type'), result: get('result'),
-    role: get('role'), map, mode: MAP_MODE[map] || '', heroes: Matches._formHeroes.slice(),
+    role: get('role'), map, mode, heroes: Matches._formHeroes.slice(),
     rankBefore: get('rankBefore'), rankAfter: get('rankAfter'), replayCode: get('replayCode'), notes: get('notes'),
   };
-  if (id) Object.assign(DB.matches.find(x => x.id === id), data);
-  else DB.matches.push({ id: uid(), clientId: activeClient().id, ...data, createdAt: new Date().toISOString() });
+  if (id) Object.assign(match, data);
+  else DB.matches.push({ id: uid(), clientId: c.id, ...data, createdAt: new Date().toISOString() });
   saveDB();
   UI.closeModal();
   UI.toast('Match logged.', 'good');
@@ -243,12 +261,15 @@ Matches.remove = function (id) {
 /* -- Bulk import (paste from a spreadsheet) --------------------------------- */
 Matches.bulkImport = function () {
   const c = activeClient();
+  const example = Deadlock.isClient(c)
+    ? '2026-07-10\tWin\t\t\tHaze\tOracle I\tOracle II\tWon lane'
+    : "2026-07-10\tWin\tKing's Row\tDamage\tTracer; Genji\tDiamond 3\tDiamond 2\tHeld off-angle well";
   UI.modal(`
     <div class="modal-head"><h2>Bulk Import Matches</h2><button class="close-x" onclick="UI.closeModal()">&times;</button></div>
     <p class="muted" style="font-size:.82rem;margin-bottom:.4rem">Paste rows copied from a spreadsheet (tab-separated) for <b>${UI.escape(c.name)}</b>. One match per line, columns in order:</p>
     <p class="muted" style="font-size:.76rem;margin-bottom:.4rem"><code>Date&#9;Result&#9;Map&#9;Role&#9;Heroes&#9;Rank Before&#9;Rank After&#9;Notes</code></p>
     <p class="muted" style="font-size:.76rem;margin-bottom:.8rem">Date is YYYY-MM-DD (defaults to today if blank). Result accepts Win/Loss/Draw or W/L/D. Heroes are semicolon-separated within their column. Trailing columns can be left off.</p>
-    <textarea id="m-bulk-text" style="min-height:220px;font-family:monospace;font-size:.82rem" oninput="Matches.bulkPreview()" placeholder="2026-07-10	Win	King's Row	Damage	Tracer; Genji	Diamond 3	Diamond 2	Held off-angle well"></textarea>
+    <textarea id="m-bulk-text" style="min-height:220px;font-family:monospace;font-size:.82rem" oninput="Matches.bulkPreview()" placeholder="${UI.escape(example)}"></textarea>
     <div id="m-bulk-preview" class="muted" style="font-size:.78rem;margin-top:.5rem">&nbsp;</div>
     <div class="modal-foot">
       <button class="btn btn-ghost" onclick="UI.closeModal()">Cancel</button>
@@ -262,26 +283,30 @@ Matches.parseBulkLine = function (line) {
   const [date, resultRaw, mapRaw, roleRaw, heroesRaw, rankBefore, rankAfter, notes] = cols;
   const resultMap = { W: 'Win', L: 'Loss', D: 'Draw', WIN: 'Win', LOSS: 'Loss', DRAW: 'Draw' };
   const result = resultMap[(resultRaw || '').toUpperCase()] || 'Win';
-  const map = Matches.canonicalize(mapRaw, OW_MAPS.map(x => x.name));
-  const role = Matches.canonicalize(roleRaw, ['Tank', 'Damage', 'Support']);
-  const heroList = typeof HEROES !== 'undefined' ? HEROES.map(h => h.name) : null;
+  const c = activeClient();
+  const deadlock = Deadlock.isClient(c);
+  const map = Matches.canonicalize(mapRaw, deadlock ? null : OW_MAPS.map(x => x.name));
+  const role = Matches.canonicalize(roleRaw, deadlock ? null : OW_ROLES);
+  const heroList = Mechanics.heroesFor(c).map(h => h.name);
   const heroes = (heroesRaw || '').split(';').map(h => Matches.canonicalize(h, heroList)).filter(Boolean);
   return {
     date: date || UI.today(), type: 'Competitive', result, role, map,
-    mode: MAP_MODE[map] || '', heroes, rankBefore: rankBefore || '', rankAfter: rankAfter || '',
+    mode: deadlock ? '' : MAP_MODE[map] || '', heroes,
+    rankBefore: deadlock ? Deadlock.canonicalRank(rankBefore || '') : rankBefore || '',
+    rankAfter: deadlock ? Deadlock.canonicalRank(rankAfter || '') : rankAfter || '',
     replayCode: '', notes: notes || '',
   };
 };
 
 Matches.bulkPreview = function () {
-  const lines = document.getElementById('m-bulk-text').value.split('\n').map(l => l.trim()).filter(Boolean);
+  const lines = document.getElementById('m-bulk-text').value.split('\n').filter(l => l.trim());
   const parsed = lines.map(Matches.parseBulkLine).filter(Boolean);
   document.getElementById('m-bulk-preview').textContent = lines.length
     ? `${parsed.length} match${parsed.length === 1 ? '' : 'es'} ready to import.` : ' ';
 };
 
 Matches.bulkSave = function () {
-  const lines = document.getElementById('m-bulk-text').value.split('\n').map(l => l.trim()).filter(Boolean);
+  const lines = document.getElementById('m-bulk-text').value.split('\n').filter(l => l.trim());
   const parsed = lines.map(Matches.parseBulkLine).filter(Boolean);
   if (!parsed.length) { UI.toast('No valid rows to import.', 'bad'); return; }
   const clientId = activeClient().id, now = new Date().toISOString();

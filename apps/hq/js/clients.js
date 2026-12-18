@@ -203,7 +203,10 @@ Clients.leaderboardHtml = function () {
   const key = Clients.sortKey, dir = Clients.sortDir;
   const val = (row) => ({
     name: (row.c.name || '').toLowerCase(), team: (row.c.team || '').toLowerCase(), package: Clients.packageOf(row.c).toLowerCase(),
-    rank: (row.c.rank || '').toLowerCase(), priority: row.m.priority, score: row.score,
+    rank: Deadlock.isClient(row.c)
+      ? 'deadlock ' + String(Deadlock.rankNumber(row.c.rank) ?? 0).padStart(2, '0')
+      : (row.c.rank || '').toLowerCase(),
+    priority: row.m.priority, score: row.score,
     winrate: row.m.rec.total ? row.m.rec.winrate : -1, remaining: row.m.remaining, had: row.m.had,
     openHw: row.m.openHw, lastActive: row.m.lastActive || '',
   }[key]);
@@ -280,8 +283,55 @@ Clients.openArchived = function (id) {
   App.nav('dashboard');
 };
 
+Clients.rankField = (deadlock, rank) => deadlock
+  ? Deadlock.rankSelect('c-rank', rank)
+  : `<input id="c-rank" value="${UI.escape(rank)}" placeholder="e.g. Diamond 3">`;
+
+Clients.changeGame = function (game) {
+  const previous = Clients.editingGame;
+  Clients.editingGame = game;
+  const deadlock = Deadlock.isClient({ game });
+  if (Deadlock.isClient({ game: previous }) === deadlock) return;
+  const rank = document.getElementById('c-rank');
+  Clients.draftRanks[previous] = rank.value;
+  const existing = deadlock && Deadlock.rankNumber(rank.value) ? rank.value : '';
+  rank.outerHTML = Clients.rankField(deadlock, Clients.draftRanks[game] ?? existing);
+  document.getElementById('c-ow-profile').hidden = deadlock;
+  document.getElementById('c-heroes').innerHTML = deadlock ? Clients.heroEditor() : '';
+};
+
+Clients.heroEditor = function () {
+  const pool = Mechanics.poolFor({ game: 'Deadlock', heroes: Clients.pendingHeroes });
+  const picked = new Set(pool.map(h => Mechanics.heroKey(h.name)));
+  const options = Deadlock.heroes.filter(h => !picked.has(Mechanics.heroKey(h.name)));
+  return `<label class="field"><span>Hero pool</span>
+    <select id="c-add-hero" onchange="Clients.editHero(this.value, 'add')">
+      <option value="">Add a hero…</option>
+      ${options.map(h => `<option>${UI.escape(h.name)}</option>`).join('')}
+    </select></label>
+    ${pool.length ? `<div class="hero-pool mb">${pool.map(h => `
+      <span class="hero-chip">${UI.escape(h.name)}
+        <button type="button" class="hero-star ${h.main ? 'on' : ''}" aria-pressed="${!!h.main}" aria-label="Mark ${UI.escape(h.name)} as main" value="${UI.escape(h.name)}" onclick="Clients.editHero(this.value, 'main')">main</button>
+        <button type="button" class="hero-x" aria-label="Remove ${UI.escape(h.name)}" value="${UI.escape(h.name)}" onclick="Clients.editHero(this.value, 'remove')">×</button>
+      </span>`).join('')}</div>` : ''}`;
+};
+
+Clients.editHero = function (name, action) {
+  const pool = Clients.pendingHeroes;
+  const hero = pool.find(h => Mechanics.heroKey(h.name) === Mechanics.heroKey(name));
+  if (action === 'add' && !hero && Deadlock.heroes.some(h => h.name === name)) pool.push({ name, main: false });
+  if (action === 'main' && hero) hero.main = !hero.main;
+  if (action === 'remove' && hero) pool.splice(pool.indexOf(hero), 1);
+  document.getElementById('c-heroes').innerHTML = Clients.heroEditor();
+  document.getElementById('c-add-hero').focus();
+};
+
 Clients.edit = function (id) {
   const c = id ? getClient(id) : null;
+  const deadlock = Deadlock.isClient(c);
+  Clients.editingGame = deadlock ? 'Deadlock' : c?.game || 'Overwatch 2';
+  Clients.draftRanks = { ...c?.savedRanks };
+  Clients.pendingHeroes = (c?.heroes || []).map(hero => ({ ...hero }));
   const f = (k, d = '') => UI.escape(c ? (c[k] ?? d) : d);
   Clients.pendingAvatar = UI.safeAvatar(c && c.avatar);
   Clients.pendingDiscordId = c && c.discordId || '';
@@ -293,12 +343,13 @@ Clients.edit = function (id) {
         <select id="c-coachId">${(DB.coaches || []).map(coach => `<option value="${coach.id}" ${coach.id === (c && c.coachId || Access.currentCoachId) ? 'selected' : ''}>${UI.escape(coach.name)}</option>`).join('')}</select>
       </label>
       <label class="field"><span>Game</span>
-        <select id="c-game">
+        <select id="c-game" onchange="Clients.changeGame(this.value)">
           ${['Overwatch 2', 'Deadlock', 'Valorant', 'Apex Legends', 'CS2', 'The Finals', 'Other'].map(g =>
-            `<option ${c && c.game === g ? 'selected' : ''}>${g}</option>`).join('')}
+            `<option ${Clients.editingGame === g ? 'selected' : ''}>${g}</option>`).join('')}
         </select></label>
-      <label class="field"><span>Rank / Division</span><input id="c-rank" value="${f('rank')}" placeholder="e.g. Diamond 3"></label>
+      <label class="field"><span>Rank / Division</span>${Clients.rankField(deadlock, c?.rank || '')}</label>
     </div>
+    <div id="c-heroes">${deadlock ? Clients.heroEditor() : ''}</div>
     <div class="row">
       <label class="field"><span>Team / Org (optional)</span><input id="c-team" value="${f('team')}" placeholder="e.g. Academy Squad, Team Alpha"></label>
       <label class="field"><span>Discord username / User ID</span><input id="c-discord" value="${f('discord')}" placeholder="username or numeric User ID"></label>
@@ -314,11 +365,11 @@ Clients.edit = function (id) {
         <div class="discord-avatar-note">Avatar lookup requires a numeric Discord User ID (or copied user mention). Looked up via Discord's API and saved with this client - nothing else about the account is read.</div>
       </div>
     </div>
-    <div class="row">
+    <div id="c-ow-profile" ${deadlock ? 'hidden' : ''}><div class="row">
       <label class="field"><span>Overwatch profile name</span><input id="c-owName" value="${f('owName')}" placeholder="BattleTag or profile name"></label>
       <label class="field"><span>BattleTag / platform</span><input id="c-owTag" value="${f('owTag')}" placeholder="PC, console, or #1234"></label>
       <label class="field"><span>Overwatch profile URL (optional)</span><input id="c-trackerUrl" value="${f('trackerUrl')}" placeholder="https://tracker.gg/overwatch/ or https://overbuff.com/players/..."></label>
-    </div>
+    </div></div>
     <label class="field"><span>KovaaK's Steam ID (for web telemetry sync)</span><input id="c-steamId" value="${f('steamId')}" placeholder="7656119..."></label>
     <label class="field"><span>Client app access code</span>
       <div class="flex gap-sm">
@@ -362,9 +413,16 @@ Clients.save = function (id) {
     mouse: get('mouse'), mousepad: get('mousepad'), aimTrainerExperience: get('aimTrainerExperience'), notes: get('notes'),
     clientCode: get('clientCode').toUpperCase(),
   };
+  if (Deadlock.isClient(data)) data.heroes = Clients.pendingHeroes;
 
   if (id) {
-    Object.assign(getClient(id), data);
+    const client = getClient(id);
+    if (Deadlock.isClient(client) !== Deadlock.isClient(data)) {
+      // Remember the previous game's rank without changing the active rank field used by other apps.
+      const previous = Deadlock.isClient(client) ? 'Deadlock' : client.game || 'Overwatch 2';
+      data.savedRanks = { ...client.savedRanks, [previous]: client.rank || '' };
+    }
+    Object.assign(client, data);
   } else {
     const c = { id: uid(), ...data, goals: [], developmentPlans: [], prs: {}, prHistory: {}, activity: {}, clientKovaaksStats: [], createdAt: new Date().toISOString() };
     DB.clients.push(c);
@@ -520,7 +578,7 @@ UI.renderers.dashboard = function (el) {
   const remaining = (typeof Business !== 'undefined') ? Business.clientRemaining(c) : 0;
   const nextSes = (typeof Business !== 'undefined') ? Business.nextSession(c.id) : null;
   const unpaidCount = (c.packages || []).filter(p => !p.paid).length;
-  const trackerStats = c.trackerStats || null;
+  const trackerStats = Deadlock.isClient(c) ? null : c.trackerStats || null;
   const archived = clientIsArchived(c);
 
   el.innerHTML = `

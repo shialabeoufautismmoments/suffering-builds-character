@@ -27,6 +27,17 @@ Tracker.open = async function (clientId) {
 Tracker.metricTile = (label, value, suffix = '') => `<div class="stat-tile"><div class="label">${label}</div><div class="value accent">${Tracker.value(value, suffix)}</div></div>`;
 
 Tracker.dashboardHtml = function (c) {
+  if (Deadlock.isClient(c)) {
+    const pool = Mechanics.poolFor(c);
+    return `<div class="card mb">
+      <div class="card-head"><h2>Deadlock hero pool</h2>
+        <button class="btn btn-sm" onclick="App.nav('mechanics')">Edit in Mechanics</button>
+      </div>
+      ${pool.length ? `<div class="hero-pool">${pool.map(hero => `
+        <span class="hero-chip">${UI.escape(hero.name)}${hero.main ? '<strong class="text-accent">Main</strong>' : ''}</span>`).join('')}</div>`
+        : '<p class="muted">Add heroes in the client profile or Mechanics.</p>'}
+    </div>`;
+  }
   const connected = Tracker.connected(c);
   const stats = c.trackerStats || null;
   if (!connected) return `<div class="card mb tracker-card"><div class="flex between center wrap gap">

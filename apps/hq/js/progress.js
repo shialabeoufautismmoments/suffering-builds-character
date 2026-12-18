@@ -6,9 +6,10 @@
 const Progress = {};
 
 const RANK_TIERS = ['bronze', 'silver', 'gold', 'platinum', 'diamond', 'master', 'grandmaster', 'champion'];
-// Map an Overwatch rank string (e.g. "Gold 5") to a sortable number (higher = better).
-Progress.rankToNum = function (txt) {
+// Higher values are better. Deadlock divisions ascend, Overwatch divisions descend.
+Progress.rankToNum = function (txt, client) {
   if (!txt) return null;
+  if (Deadlock.isClient(client)) return Deadlock.rankNumber(txt);
   const t = String(txt).toLowerCase();
   const ti = RANK_TIERS.findIndex(r => t.includes(r));
   if (ti < 0) return null;
@@ -25,7 +26,7 @@ Progress.renderClientView = function (el, c) {
   ms.forEach(m => {
     if (m.result === 'Win') { w++; dec++; } else if (m.result === 'Loss') { dec++; }
     if (m.result !== 'Draw' && dec) wr.push({ x: (m.date || '').slice(5), y: Math.round((w / dec) * 100) });
-    const rv = Progress.rankToNum(m.rankAfter || m.rankBefore);
+    const rv = Progress.rankToNum(m.rankAfter || m.rankBefore, c);
     if (rv != null) rk.push({ x: (m.date || '').slice(5), y: rv });
   });
 
@@ -51,7 +52,7 @@ Progress.renderClientView = function (el, c) {
 
   requestAnimationFrame(() => {
     if (wr.length >= 2) Telemetry.drawChart('pg-wr', wr);
-    if (rk.length >= 2) Telemetry.drawChart('pg-rank', rk);
+    if (rk.length >= 2) Telemetry.drawChart('pg-rank', rk, Deadlock.isClient(c) ? Deadlock.ranks : null);
     if (Progress._scn && hist[Progress._scn]) Telemetry.drawChart('pg-pr', hist[Progress._scn].map(p => ({ x: p.d.slice(5), y: p.pr })));
   });
 };

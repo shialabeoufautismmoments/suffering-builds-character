@@ -66,7 +66,7 @@ Portal.build = function (clientId) {
   const TAGS_ = (typeof TAGS !== 'undefined') ? TAGS : {};
   const HW_ = (typeof HW_TYPES !== 'undefined') ? HW_TYPES : {};
   const devPlan = typeof Plans !== 'undefined' ? Plans.current(c) : null;
-  const trackerStats = c.trackerStats || null;
+  const trackerStats = Deadlock.isClient(c) ? null : c.trackerStats || null;
 
   const statTable = (rows, label) => `<table><thead><tr><th>${label}</th><th>GP</th><th>W-L</th><th>Win%</th></tr></thead><tbody>
     ${rows.map(r => `<tr><td>${E(r.key || '-')}</td><td>${r.total}</td><td>${r.w}-${r.l}</td><td>${r.w + r.l ? r.winrate + '%' : '-'}</td></tr>`).join('')}</tbody></table>`;

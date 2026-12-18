@@ -1,0 +1,130 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+import vm from 'node:vm';
+import { OVERWATCH_CATALOG } from '../apps/shared/overwatch-catalog.mjs';
+
+const files = ['store', 'ui', 'deadlock', 'clients', 'tracker', 'matches', 'mechanics', 'progress'];
+const scripts = await Promise.all(files.map(file =>
+  readFile(new URL('../apps/hq/js/' + file + '.js', import.meta.url), 'utf8')));
+
+function harness() {
+  const fields = {};
+  const field = id => fields[id] ||= { value: '', focus() {} };
+  const context = vm.createContext({
+    document: { getElementById: field, addEventListener() {}, querySelectorAll: () => [] },
+    localStorage: { getItem: () => null }, Access: { currentCoachId: 'coach' },
+    setTimeout() {}, clearTimeout() {}, requestAnimationFrame: fn => fn(),
+  });
+  const hq = vm.runInContext(scripts.join('\n') +
+    '\n({ DB, UI, Clients, Mechanics, Deadlock, Matches, Tracker, Progress })', context);
+  Object.assign(hq.UI, {
+    modal(html) { hq.modal = html; }, refresh() {}, updateClientPill() {}, closeModal() {}, toast() {},
+  });
+  hq.Mechanics.loadCatalog(OVERWATCH_CATALOG);
+  hq.Matches.loadCatalog(OVERWATCH_CATALOG);
+  const dl = { id: 'dl', game: 'Deadlock', name: 'A', heroes: [{ name: 'Haze', main: true }], rank: 'Oracle 6' };
+  const ow = { id: 'ow', game: 'Overwatch 2', name: 'B', heroes: [{ name: 'Tracer' }], rank: 'Diamond 3' };
+  hq.DB.clients.push(dl, ow);
+  hq.DB.activeClientId = dl.id;
+  return { hq, dl, ow, field, context };
+}
+
+test('Deadlock catalog contains distinct heroes and all 66 ranked divisions in ascending order', () => {
+  const { hq: { Deadlock, Progress }, dl, ow } = harness();
+  assert.equal(new Set(Deadlock.heroes.map(h => h.name)).size, 44);
+  assert.equal(Deadlock.ranks.length, 66);
+  Deadlock.ranks.forEach((rank, i) => assert.equal(Progress.rankToNum(rank, dl), i + 1));
+  assert.equal(Progress.rankToNum('initiate 1', dl), 1);
+  assert.equal(Progress.rankToNum('Eternus VI', dl), 66);
+  assert.equal(Progress.rankToNum('Oracle 6', dl) + 1, Progress.rankToNum('Phantom I', dl));
+  assert.equal(Progress.rankToNum('Obscurus', dl), null);
+  assert.equal(Progress.rankToNum('Diamond 3', dl), null);
+  assert.ok(Progress.rankToNum('Diamond 3', ow) < Progress.rankToNum('Diamond 2', ow));
+  assert.match(Deadlock.rankSelect('rank', 'Archon IV'), /<option selected>Archon IV</);
+  assert.doesNotMatch(Deadlock.rankSelect('rank', '<img>'), /<img>/);
+});
+
+test('editing a different client uses their game and keeps hero changes private until save', () => {
+  const { hq, dl, ow, field } = harness();
+  const { Clients } = hq;
+  hq.DB.activeClientId = ow.id;
+  Clients.edit(dl.id);
+  assert.match(hq.modal, /<option selected>Oracle VI</);
+  assert.match(hq.modal, /Mo &amp; Krill/);
+  Clients.editHero('Haze', 'remove');
+  Clients.editHero('Wraith', 'add');
+  assert.equal(dl.heroes[0].name, 'Haze');
+  Clients.edit(dl.id);
+  Clients.editHero('Mo & Krill', 'add');
+  Clients.editHero('Mo & Krill', 'main');
+  field('c-name').value = dl.name;
+  field('c-game').value = dl.game;
+  field('c-rank').value = 'Phantom I';
+  Clients.save(dl.id);
+  assert.equal(dl.rank, 'Phantom I');
+  assert.deepEqual(Array.from(dl.heroes, h => [h.name, h.main]), [['Haze', true], ['Mo & Krill', true]]);
+  Clients.edit(ow.id);
+  assert.match(hq.modal, /<input id="c-rank" value="Diamond 3"/);
+  assert.doesNotMatch(hq.modal, /Eternus VI|Mo &amp; Krill/);
+  field('c-rank').value = ow.rank;
+  Clients.changeGame('Deadlock');
+  assert.match(field('c-rank').outerHTML, /Eternus VI/);
+  assert.match(field('c-heroes').innerHTML, /Nurse Harrow/);
+  Clients.changeGame('Overwatch 2');
+  assert.match(field('c-rank').outerHTML, /Diamond 3/);
+  assert.equal(field('c-heroes').innerHTML, '');
+});
+
+test('Mechanics and dashboard isolate hero pools across games without deleting saved entries', () => {
+  const { hq: { DB, Mechanics, Tracker, UI }, dl, ow } = harness();
+  dl.heroes.push({ name: 'Tracer' });
+  Mechanics.addHero('mo & krill');
+  Mechanics.addHero('MO & KRILL');
+  Mechanics.addHero('Genji');
+  assert.equal(dl.heroes.length, 3);
+  assert.equal(Mechanics.profile(dl).poolWeight, 3);
+  assert.ok(Object.values(Mechanics.profile(dl).pct).every(Number.isFinite));
+  const view = {};
+  UI.renderers.mechanics(view);
+  assert.match(view.innerHTML, /Mo &amp; Krill/);
+  assert.doesNotMatch(view.innerHTML, /Tracer|Genji/);
+  assert.doesNotMatch(Tracker.dashboardHtml(dl), /Overwatch|Tracer/);
+  DB.activeClientId = ow.id;
+  UI.renderers.mechanics(view);
+  assert.match(view.innerHTML, /Tracer/);
+  assert.doesNotMatch(view.innerHTML, /Mo &amp; Krill/);
+  assert.equal(Mechanics.profile(dl).poolWeight, 3);
+  assert.equal(Mechanics.poolFor({ ...dl, game: ow.game })[0].name, 'Tracer');
+});
+
+test('Deadlock match import, edit and rank chart follow the match owner and preserve custom fields', () => {
+  const { hq, dl, ow, field, context } = harness();
+  const { DB, Matches, Progress } = hq;
+  const row = Matches.parseBulkLine('2026-11-20\tW\tCustom\tFlex\tmo & krill\tOracle 6\tphantom i');
+  assert.equal(row.heroes[0], 'Mo & Krill');
+  assert.equal(row.rankBefore, 'Oracle VI');
+  assert.equal(row.rankAfter, 'Phantom I');
+  DB.matches.push({ ...row, id: 'm', clientId: dl.id, mode: 'Ranked' },
+    { ...row, clientId: dl.id, date: '2026-11-21', rankAfter: 'Phantom II' });
+  DB.activeClientId = ow.id;
+  const charts = {};
+  context.Telemetry = { drawChart: (id, data, labels) => { charts[id] = data.map(d => labels?.[d.y - 1]); } };
+  Progress.renderClientView({}, dl);
+  assert.deepEqual(Array.from(charts['pg-rank']), ['Phantom I', 'Phantom II']);
+  Matches.edit('m');
+  assert.match(hq.modal, /<option selected>Phantom I</);
+  assert.match(hq.modal, /id="m-map" value="Custom"/);
+  assert.match(field('m-role-heroes').innerHTML, /Mo &amp; Krill/);
+  assert.doesNotMatch(field('m-role-heroes').innerHTML, /Tracer/);
+  for (const key of ['role', 'map', 'rankBefore', 'rankAfter']) field('m-' + key).value = row[key];
+  Matches.toggleFormHero('Abrams');
+  Matches.save('m');
+  assert.equal(DB.matches[0].mode, 'Ranked');
+  assert.deepEqual(Array.from(DB.matches[0].heroes), ['Mo & Krill', 'Abrams']);
+  field('m-role').value = 'Damage';
+  Matches.edit();
+  assert.match(hq.modal, /<input id="m-rankBefore"/);
+  assert.match(field('m-role-heroes').innerHTML, /Tracer/);
+  assert.doesNotMatch(field('m-role-heroes').innerHTML, /Mercy|Haze/);
+});
