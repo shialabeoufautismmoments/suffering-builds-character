@@ -32,18 +32,33 @@ function harness() {
   return { hq, dl, ow, field, context };
 }
 
-test('converting a Deadlock applicant fills the hero pool without guessing a main', async () => {
-  const { hq: { DB, UI, Waitlist }, context } = harness();
-  context.App = { nav() {} };
-  Waitlist.items = [{ id: 'applicant', game: 'Deadlock', rank: 'Oracle VI', role: 'Mo & Krill, Haze' }];
-  Waitlist.quickUpdate = async () => {};
-  let conversion;
-  UI.confirm = (_, accept) => { conversion = accept(); };
-  Waitlist.convert('applicant');
-  await conversion;
-  const client = DB.clients.at(-1);
-  assert.equal(client.rank, 'Oracle VI');
-  assert.deepEqual(Array.from(client.heroes, hero => [hero.name, hero.main]), [['Mo & Krill', false], ['Haze', false]]);
+for (const [game, rank, heroes] of [
+  ['Deadlock', 'Oracle VI', ['Mo & Krill', 'Haze']],
+  ['Overwatch', 'Emerald 2', ['Lucio', 'Jetpack Cat', 'D.Mon']],
+]) {
+  test(`converting an applicant for ${game} fills the hero pool without guessing a main`, async () => {
+    const { hq: { DB, UI, Waitlist }, context } = harness();
+    context.App = { nav() {} };
+    Waitlist.items = [{ id: 'applicant', game, rank, role: heroes.join(', ') }];
+    Waitlist.quickUpdate = async () => {};
+    let conversion;
+    UI.confirm = (_, accept) => { conversion = accept(); };
+    Waitlist.convert('applicant');
+    await conversion;
+    const client = DB.clients.at(-1);
+    assert.equal(client.rank, rank);
+    assert.deepEqual(Array.from(client.heroes, hero => [hero.name, hero.main]), heroes.map(name => [name, false]));
+  });
+}
+
+test('Overwatch application ranks follow HQ progress order', () => {
+  const { hq: { Progress }, ow } = harness();
+  const { heroes, tiers, divisions, unranked } = OVERWATCH_CATALOG;
+  assert.equal(new Set(heroes.map(h => h.name)).size, 55);
+  const ranks = tiers.flatMap(tier => divisions.map(d => `${tier} ${d}`));
+  assert.equal(ranks.length, 45);
+  assert.equal(Progress.rankToNum(unranked, ow), null);
+  ranks.forEach((rank, i) => assert.equal(Progress.rankToNum(rank, ow), i * 100, rank));
 });
 
 test('Deadlock catalog contains distinct heroes and all 66 ranked divisions in ascending order', () => {

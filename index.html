@@ -102,7 +102,7 @@
             <div>
               <label for="coaching-rank"><span>Current rank</span></label>
               <input id="coaching-rank" type="text" name="rank" maxlength="80" placeholder="e.g. Masters 3" aria-describedby="error-rank" required />
-              <select id="deadlock-rank" name="rank" aria-describedby="error-rank" hidden disabled required>
+              <select id="coaching-rank-picker" name="rank" aria-describedby="error-rank" hidden disabled required>
                 <option value="">Select a rank</option>
               </select>
               <small class="field-error" id="error-rank"></small>
@@ -110,10 +110,10 @@
             <div>
               <label for="coaching-role"><span id="coaching-role-label">Role / heroes</span></label>
               <input id="coaching-role" type="text" name="role" maxlength="120" placeholder="e.g. Hitscan — Soldier, Cassidy" aria-describedby="error-role" required />
-              <select id="deadlock-hero" name="role" aria-describedby="error-role" hidden disabled required>
+              <select id="coaching-hero-picker" name="role" aria-describedby="error-role" hidden disabled required>
                 <option value="">Select a hero</option>
               </select>
-              <div id="deadlock-picks" aria-live="polite"></div>
+              <div id="coaching-hero-picks" aria-live="polite"></div>
               <small class="field-error" id="error-role"></small>
             </div>
             <label>

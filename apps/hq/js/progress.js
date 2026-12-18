@@ -5,13 +5,13 @@
    ============================================================================= */
 const Progress = {};
 
-const RANK_TIERS = ['bronze', 'silver', 'gold', 'platinum', 'diamond', 'master', 'grandmaster', 'champion'];
+const RANK_TIERS = ['bronze', 'silver', 'gold', 'platinum', 'emerald', 'diamond', 'master', 'grandmaster', 'champion'];
 // Higher values are better. Deadlock divisions ascend, Overwatch divisions descend.
 Progress.rankToNum = function (txt, client) {
   if (!txt) return null;
   if (Deadlock.isClient(client)) return Deadlock.rankNumber(txt);
   const t = String(txt).toLowerCase();
-  const ti = RANK_TIERS.findIndex(r => t.includes(r));
+  const ti = RANK_TIERS.findLastIndex(r => t.includes(r)); // Match Grandmaster before Master.
   if (ti < 0) return null;
   const dm = t.match(/[1-5]/);
   const div = dm ? parseInt(dm[0]) : 3;       // division 5 = lowest, 1 = highest

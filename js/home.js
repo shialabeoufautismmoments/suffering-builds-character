@@ -151,7 +151,14 @@ async function renderHomeContent() {
   renderHomeDuo(resolveFeaturedDuo(playersData, testimonialsData));
 }
 
-function setupCoachingIntake(site) {
+const overwatchCatalog = import("../apps/shared/overwatch-catalog.mjs")
+  .then(module => module.OVERWATCH_CATALOG)
+  .catch(error => {
+    console.error("Could not load Overwatch options.", error);
+    return null; // Keep the free-text fields available if the catalog fails to load.
+  });
+
+function setupCoachingIntake(site, overwatch) {
   const form = document.getElementById("coaching-intake-form");
   const status = document.getElementById("coaching-intake-status");
   const button = document.getElementById("coaching-intake-submit");
@@ -229,39 +236,59 @@ function setupCoachingIntake(site) {
   const game = document.getElementById("coaching-game");
   const rank = document.getElementById("coaching-rank");
   const role = document.getElementById("coaching-role");
-  const deadlockRank = document.getElementById("deadlock-rank");
-  const hero = document.getElementById("deadlock-hero");
-  const picks = document.getElementById("deadlock-picks");
-  const selectedHeroes = new Set();
-  const heroList = () => [...selectedHeroes].join(", ");
+  const rankPicker = document.getElementById("coaching-rank-picker");
+  const hero = document.getElementById("coaching-hero-picker");
+  const picks = document.getElementById("coaching-hero-picks");
+  const drafts = new Map();
+  if (overwatch) drafts.set("Overwatch", { catalog: overwatch, rank: "", heroes: new Map() });
+  if (typeof Deadlock !== "undefined") drafts.set("Deadlock", { catalog: Deadlock, rank: "", heroes: new Map() });
+  let active;
+  const heroList = () => [...active.heroes.keys()].join(", ");
 
   function syncGameFields() {
-    const deadlock = game.value === "Deadlock" && typeof Deadlock !== "undefined";
-    if (deadlock && hero.options.length === 1) {
-      deadlockRank.add(new Option(Deadlock.unranked));
-      for (const tier of Deadlock.tiers) {
+    if (active) active.rank = rankPicker.value;
+    active = drafts.get(game.value);
+    if (active) {
+      const { catalog } = active;
+      rankPicker.replaceChildren(new Option("Select a rank", ""), new Option(catalog.unranked));
+      for (const tier of catalog.tiers) {
         const group = document.createElement("optgroup");
         group.label = tier;
-        for (const division of Deadlock.divisions) group.append(new Option(`${tier} ${division}`));
-        deadlockRank.append(group);
+        for (const division of catalog.divisions) group.append(new Option(`${tier} ${division}`));
+        rankPicker.append(group);
       }
-      for (const { name } of Deadlock.heroes) hero.add(new Option(name));
+      rankPicker.value = active.rank;
+      hero.replaceChildren(new Option("Select a hero", ""));
+      const groups = new Map();
+      for (const { name, displayName, role } of catalog.heroes) {
+        if (catalog === overwatch && !groups.has(role)) {
+          const group = document.createElement("optgroup");
+          group.label = role;
+          hero.append(group);
+          groups.set(role, group);
+        }
+        (groups.get(role) || hero).append(new Option(displayName || name, name));
+      }
+      renderHeroPicks();
+    } else {
+      picks.replaceChildren();
     }
-    for (const [text, picker] of [[rank, deadlockRank], [role, hero]]) {
-      text.hidden = text.disabled = deadlock;
-      picker.hidden = picker.disabled = !deadlock;
-      text.parentElement.querySelector("label").htmlFor = deadlock ? picker.id : text.id;
+    for (const [text, picker] of [[rank, rankPicker], [role, hero]]) {
+      text.hidden = text.disabled = Boolean(active);
+      picker.hidden = picker.disabled = !active;
+      text.parentElement.querySelector("label").htmlFor = active ? picker.id : text.id;
       for (const control of [text, picker]) {
         control.removeAttribute("aria-invalid");
         control.classList.remove("invalid");
       }
       document.getElementById(`error-${text.name}`).textContent = "";
     }
-    picks.hidden = !deadlock;
-    document.getElementById("coaching-role-label").textContent = deadlock ? "Heroes" : "Role / heroes";
+    picks.hidden = !active;
+    document.getElementById("coaching-role-label").textContent = active ? "Heroes" : "Role / heroes";
   }
 
   function renderHeroPicks() {
+    const selectedHeroes = active.heroes;
     hero.value = "";
     hero.required = !selectedHeroes.size;
     hero.options[0].textContent = hero.required ? "Select a hero" : "Add another hero";
@@ -271,11 +298,11 @@ function setupCoachingIntake(site) {
         list.length + 2 + option.value.length > role.maxLength;
     }
     picks.replaceChildren();
-    for (const name of selectedHeroes) {
+    for (const [name, label] of selectedHeroes) {
       const remove = document.createElement("button");
       remove.type = "button";
-      remove.textContent = `${name} ×`;
-      remove.setAttribute("aria-label", `Remove ${name}`);
+      remove.textContent = `${label} ×`;
+      remove.setAttribute("aria-label", `Remove ${label}`);
       remove.addEventListener("click", () => {
         selectedHeroes.delete(name);
         renderHeroPicks();
@@ -288,7 +315,7 @@ function setupCoachingIntake(site) {
 
   game.addEventListener("change", syncGameFields);
   hero.addEventListener("change", () => {
-    if (hero.value) selectedHeroes.add(hero.value);
+    if (hero.value) active.heroes.set(hero.value, hero.selectedOptions[0].label);
     renderHeroPicks();
   });
   syncGameFields();
@@ -342,8 +369,11 @@ function setupCoachingIntake(site) {
       const result = await response.json().catch(() => ({}));
       if (!response.ok || result.ok !== true) throw new Error(result.error || "Your application could not be sent right now.");
       form.reset();
-      selectedHeroes.clear();
-      renderHeroPicks();
+      active = null;
+      for (const draft of drafts.values()) {
+        draft.rank = "";
+        draft.heroes.clear();
+      }
       syncGameFields();
       showStep(0, false);
       status.className = "coaching-intake-status success";
@@ -374,7 +404,7 @@ async function renderHome() {
 
   const linksEl = document.getElementById("home-links");
   if (linksEl) linksEl.innerHTML = quickLinksHtml(site);
-  setupCoachingIntake(site);
+  setupCoachingIntake(site, await overwatchCatalog);
   await renderHomeContent();
 
   // The proof and featured-duo sections expand after their data loads. Restore

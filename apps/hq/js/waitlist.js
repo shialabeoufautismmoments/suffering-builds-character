@@ -215,7 +215,7 @@ Waitlist.convert = function (id) {
       goals: lead.goals ? [{ id: uid(), text: lead.goals, done: false, createdAt: new Date().toISOString() }] : [], heroes: [], prs: {}, activity: {},
       referralCode: '', createdAt: new Date().toISOString(),
     };
-    if (Deadlock.isClient(client)) {
+    if (Deadlock.isClient(client) || client.game === 'Overwatch' || client.game === 'Overwatch 2') {
       // The application stores the selected names in the existing role / heroes field.
       const names = client.role.split(',').map(name => Mechanics.hero(name, client)?.name).filter(Boolean);
       client.heroes = Array.from(new Set(names), name => ({ name, main: false }));
