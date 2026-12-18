@@ -4,9 +4,11 @@ import test from 'node:test';
 import vm from 'node:vm';
 import { OVERWATCH_CATALOG } from '../apps/shared/overwatch-catalog.mjs';
 
-const files = ['store', 'ui', 'deadlock', 'clients', 'tracker', 'matches', 'mechanics', 'progress'];
-const scripts = await Promise.all(files.map(file =>
-  readFile(new URL('../apps/hq/js/' + file + '.js', import.meta.url), 'utf8')));
+const files = ['store', 'ui', 'deadlock', 'clients', 'waitlist', 'tracker', 'matches', 'mechanics', 'progress'];
+const scripts = await Promise.all([
+  readFile(new URL('../apps/shared/deadlock-catalog.js', import.meta.url), 'utf8'),
+  ...files.map(file => readFile(new URL('../apps/hq/js/' + file + '.js', import.meta.url), 'utf8')),
+]);
 
 function harness() {
   const fields = {};
@@ -17,7 +19,7 @@ function harness() {
     setTimeout() {}, clearTimeout() {}, requestAnimationFrame: fn => fn(),
   });
   const hq = vm.runInContext(scripts.join('\n') +
-    '\n({ DB, UI, Clients, Mechanics, Deadlock, Matches, Tracker, Progress })', context);
+    '\n({ DB, UI, Clients, Waitlist, Mechanics, Deadlock, Matches, Tracker, Progress })', context);
   Object.assign(hq.UI, {
     modal(html) { hq.modal = html; }, refresh() {}, updateClientPill() {}, closeModal() {}, toast() {},
   });
@@ -29,6 +31,20 @@ function harness() {
   hq.DB.activeClientId = dl.id;
   return { hq, dl, ow, field, context };
 }
+
+test('converting a Deadlock applicant fills the hero pool without guessing a main', async () => {
+  const { hq: { DB, UI, Waitlist }, context } = harness();
+  context.App = { nav() {} };
+  Waitlist.items = [{ id: 'applicant', game: 'Deadlock', rank: 'Oracle VI', role: 'Mo & Krill, Haze' }];
+  Waitlist.quickUpdate = async () => {};
+  let conversion;
+  UI.confirm = (_, accept) => { conversion = accept(); };
+  Waitlist.convert('applicant');
+  await conversion;
+  const client = DB.clients.at(-1);
+  assert.equal(client.rank, 'Oracle VI');
+  assert.deepEqual(Array.from(client.heroes, hero => [hero.name, hero.main]), [['Mo & Krill', false], ['Haze', false]]);
+});
 
 test('Deadlock catalog contains distinct heroes and all 66 ranked divisions in ascending order', () => {
   const { hq: { Deadlock, Progress }, dl, ow } = harness();

@@ -1418,6 +1418,28 @@ footer {
 }
 
 .coaching-intake-form label { display: block; }
+.coaching-intake-form [hidden] { display: none; }
+
+#deadlock-picks:not([hidden]):not(:empty) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+#deadlock-picks button {
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text);
+  background: var(--card);
+  font: inherit;
+  font-size: .85rem;
+  cursor: pointer;
+}
+
+#deadlock-picks button:hover,
+#deadlock-picks button:focus-visible { border-color: var(--accent-bright); }
 
 .coaching-intake-form label > span {
   display: block;

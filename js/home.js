@@ -209,7 +209,8 @@ function setupCoachingIntake(site) {
   function validateField(field) {
     const error = document.getElementById(`error-${field.name}`);
     let message = "";
-    if (field.validity.valueMissing) message = `${labels[field.name] || "This field"} is required.`;
+    if (field.validity.valueMissing && field === hero) message = "Select at least one hero.";
+    else if (field.validity.valueMissing) message = `${labels[field.name] || "This field"} is required.`;
     else if (field.validity.typeMismatch) message = "Enter a complete link beginning with http:// or https://.";
     else if (!field.validity.valid) message = "Check this field and try again.";
     field.setAttribute("aria-invalid", String(!!message));
@@ -220,10 +221,77 @@ function setupCoachingIntake(site) {
 
   function validatePanel(index, focus = true) {
     const fields = [...panels[index].querySelectorAll("input, select, textarea")];
-    const invalid = fields.filter(field => !validateField(field));
+    const invalid = fields.filter(field => !field.disabled && !validateField(field));
     if (focus) invalid[0]?.focus();
     return !invalid.length;
   }
+
+  const game = document.getElementById("coaching-game");
+  const rank = document.getElementById("coaching-rank");
+  const role = document.getElementById("coaching-role");
+  const deadlockRank = document.getElementById("deadlock-rank");
+  const hero = document.getElementById("deadlock-hero");
+  const picks = document.getElementById("deadlock-picks");
+  const selectedHeroes = new Set();
+  const heroList = () => [...selectedHeroes].join(", ");
+
+  function syncGameFields() {
+    const deadlock = game.value === "Deadlock" && typeof Deadlock !== "undefined";
+    if (deadlock && hero.options.length === 1) {
+      deadlockRank.add(new Option(Deadlock.unranked));
+      for (const tier of Deadlock.tiers) {
+        const group = document.createElement("optgroup");
+        group.label = tier;
+        for (const division of Deadlock.divisions) group.append(new Option(`${tier} ${division}`));
+        deadlockRank.append(group);
+      }
+      for (const { name } of Deadlock.heroes) hero.add(new Option(name));
+    }
+    for (const [text, picker] of [[rank, deadlockRank], [role, hero]]) {
+      text.hidden = text.disabled = deadlock;
+      picker.hidden = picker.disabled = !deadlock;
+      text.parentElement.querySelector("label").htmlFor = deadlock ? picker.id : text.id;
+      for (const control of [text, picker]) {
+        control.removeAttribute("aria-invalid");
+        control.classList.remove("invalid");
+      }
+      document.getElementById(`error-${text.name}`).textContent = "";
+    }
+    picks.hidden = !deadlock;
+    document.getElementById("coaching-role-label").textContent = deadlock ? "Heroes" : "Role / heroes";
+  }
+
+  function renderHeroPicks() {
+    hero.value = "";
+    hero.required = !selectedHeroes.size;
+    hero.options[0].textContent = hero.required ? "Select a hero" : "Add another hero";
+    const list = heroList();
+    for (const option of hero.options) {
+      if (option.value) option.disabled = selectedHeroes.has(option.value) ||
+        list.length + 2 + option.value.length > role.maxLength;
+    }
+    picks.replaceChildren();
+    for (const name of selectedHeroes) {
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = `${name} ×`;
+      remove.setAttribute("aria-label", `Remove ${name}`);
+      remove.addEventListener("click", () => {
+        selectedHeroes.delete(name);
+        renderHeroPicks();
+        validateField(hero);
+        hero.focus();
+      });
+      picks.append(remove);
+    }
+  }
+
+  game.addEventListener("change", syncGameFields);
+  hero.addEventListener("change", () => {
+    if (hero.value) selectedHeroes.add(hero.value);
+    renderHeroPicks();
+  });
+  syncGameFields();
 
   form.querySelectorAll("input, select, textarea").forEach(field => {
     field.addEventListener("blur", () => validateField(field));
@@ -262,6 +330,7 @@ function setupCoachingIntake(site) {
 
     try {
       const formData = new FormData(form);
+      if (!hero.disabled) formData.set("role", heroList());
       const payload = Object.fromEntries(formData.entries());
       payload.consent = formData.get("consent") === "on";
       Object.assign(payload, attribution);
@@ -273,6 +342,9 @@ function setupCoachingIntake(site) {
       const result = await response.json().catch(() => ({}));
       if (!response.ok || result.ok !== true) throw new Error(result.error || "Your application could not be sent right now.");
       form.reset();
+      selectedHeroes.clear();
+      renderHeroPicks();
+      syncGameFields();
       showStep(0, false);
       status.className = "coaching-intake-status success";
       status.setAttribute("role", "status");

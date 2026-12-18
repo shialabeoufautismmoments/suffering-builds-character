@@ -215,6 +215,11 @@ Waitlist.convert = function (id) {
       goals: lead.goals ? [{ id: uid(), text: lead.goals, done: false, createdAt: new Date().toISOString() }] : [], heroes: [], prs: {}, activity: {},
       referralCode: '', createdAt: new Date().toISOString(),
     };
+    if (Deadlock.isClient(client)) {
+      // The application stores the selected names in the existing role / heroes field.
+      const names = client.role.split(',').map(name => Mechanics.hero(name, client)?.name).filter(Boolean);
+      client.heroes = Array.from(new Set(names), name => ({ name, main: false }));
+    }
     if (typeof Referrals !== 'undefined') client.referralCode = Referrals.codeCandidate(client);
     DB.clients.push(client);
     if (typeof Referrals !== 'undefined') Referrals.recordConversion(lead, client);

@@ -99,16 +99,23 @@
               </select>
               <small class="field-error" id="error-game"></small>
             </label>
-            <label>
-              <span>Current rank</span>
+            <div>
+              <label for="coaching-rank"><span>Current rank</span></label>
               <input id="coaching-rank" type="text" name="rank" maxlength="80" placeholder="e.g. Masters 3" aria-describedby="error-rank" required />
+              <select id="deadlock-rank" name="rank" aria-describedby="error-rank" hidden disabled required>
+                <option value="">Select a rank</option>
+              </select>
               <small class="field-error" id="error-rank"></small>
-            </label>
-            <label>
-              <span>Role / heroes</span>
+            </div>
+            <div>
+              <label for="coaching-role"><span id="coaching-role-label">Role / heroes</span></label>
               <input id="coaching-role" type="text" name="role" maxlength="120" placeholder="e.g. Hitscan — Soldier, Cassidy" aria-describedby="error-role" required />
+              <select id="deadlock-hero" name="role" aria-describedby="error-role" hidden disabled required>
+                <option value="">Select a hero</option>
+              </select>
+              <div id="deadlock-picks" aria-live="polite"></div>
               <small class="field-error" id="error-role"></small>
-            </label>
+            </div>
             <label>
               <span>Preferred coaching</span>
               <select name="service" id="coaching-intake-service" aria-describedby="error-service" required>
@@ -181,6 +188,7 @@
   <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
   <script src="js/auth.js"></script>
   <script src="js/site.js"></script>
+  <script src="apps/shared/deadlock-catalog.js"></script>
   <script src="js/home.js"></script>
   <script>document.getElementById("year").textContent = new Date().getFullYear();</script>
 </body>
