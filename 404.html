@@ -1,24 +1,26 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <base href="/" />
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Page Not Found — Hone</title>
   <meta name="description" content="HONE your skills. Suffering Builds Character." />
   <meta property="og:description" content="HONE your skills. Suffering Builds Character." />
   <meta name="twitter:description" content="HONE your skills. Suffering Builds Character." />
+  <link rel="preload" href="assets/fonts/anton.woff2" as="font" type="font/woff2" crossorigin />
   <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/coaching-home.css" />
 </head>
-<body>
+<body class="hone interior">
   <header class="site-header">
     <img src="assets/logo.svg" alt="Hone logo" data-site-logo />
     <div class="titles">
-      <a href="index.html"><h1 data-site-name>Hone</h1></a>
-      <p class="tagline" data-site-tagline>Sharpen your edge.</p>
+      <a href="index.html" class="brand" data-site-name>Hone</a>
     </div>
     <button class="nav-toggle" id="nav-toggle" aria-label="Toggle menu" aria-expanded="false">&#9776;</button>
     <nav class="site-nav" id="site-nav"></nav>
@@ -31,10 +33,10 @@
     </div>
   </header>
 
-  <main style="text-align:center; padding-top: clamp(40px, 10vw, 100px);">
-    <h2 style="font-family:'Oswald','Segoe UI',sans-serif; font-size:3rem; letter-spacing:0.08em; color:var(--accent-bright); margin-bottom:8px; text-shadow:0 0 24px rgba(255,43,43,0.35);">404</h2>
-    <p style="color:var(--text-dim); font-size:1rem; margin-bottom:28px;">This page didn't survive the grind.</p>
-    <a class="back-link" href="index.html" style="margin-bottom:0;">&larr; Back to Home</a>
+  <main class="missing-page">
+    <h1 class="page-title">404</h1>
+    <p class="page-intro">This page could not be found.</p>
+    <a class="hero-button" href="/">Back to home</a>
   </main>
 
   <footer>

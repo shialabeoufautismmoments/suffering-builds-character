@@ -251,3 +251,127 @@ body.hone {
   .game-card, .hone .hero-button { transition: none; }
   .game-card:hover { transform: none; }
 }
+
+/* Public pages share the masthead, palette, buttons and navigation above. */
+.interior main {
+  padding-block: clamp(36px, 4.5vw, 68px) 72px;
+  min-height: 65vh;
+  overflow-wrap: anywhere;
+}
+.interior .page-title {
+  margin: 0 auto clamp(30px, 3.2vw, 48px);
+  text-align: center;
+  font: 400 clamp(2.7rem, 6vw, 5.8rem)/1.12 var(--display);
+  text-transform: uppercase;
+  letter-spacing: -.012em;
+  transform: skewX(-7deg);
+  text-wrap: balance;
+  max-width: 96%;
+}
+.page-title em { color: var(--accent-bright); font-style: normal; }
+.page-title::after {
+  content: "";
+  display: block;
+  width: 54px;
+  height: 3px;
+  background: var(--accent);
+  margin: 22px auto 0;
+}
+.interior .page-title + .page-intro {
+  margin: -12px auto 36px;
+  text-align: center;
+  text-wrap: balance;
+  font-size: 1.05rem;
+}
+.interior .page-intro:empty { display: none; }
+.interior main > .back-link { margin-bottom: 24px; }
+.interior .back-link { color: var(--text-dim); font-weight: 600; }
+.interior .back-link:hover { color: var(--accent); }
+.interior :is(.player-card,.staff-card,.partner-card,.pricing-card,.coaching-duo-card,
+  .card-list-item,.book-card,.testimonial-card,.legal-content,.player-detail,.result-card,
+  .sidebar-box,.coaching-compare-card,.coaching-guide-closing,.coaching-faq-item) {
+  border-radius: 7px;
+  clip-path: none;
+  background: var(--card);
+  min-width: 0;
+}
+.interior :is(.pricing-featured,.coaching-compare-card.featured,.result-card.featured,.coaching-guide-closing) {
+  background: linear-gradient(150deg, #2e211d, var(--card) 58%);
+  border-top: 3px solid var(--accent);
+  box-shadow: none;
+  transform: none;
+}
+.interior :is(.player-card,.partner-card,.card-list-item,.result-card,.book-card):hover {
+  border-color: var(--card-accent, var(--accent));
+  box-shadow: none;
+}
+.interior :is(.coaching-duo-title,.pricing-card h3,.step-body h3,.coaching-compare-head h3,
+  .player-detail-header h2,.result-detail-head h2,.coaching-guide-closing h2) {
+  font: 400 clamp(1.45rem, 2.4vw, 2rem)/1.2 var(--display);
+  text-transform: uppercase;
+  letter-spacing: .015em;
+}
+.interior :is(.news-item,.card-list-item,.book-info,.step-body,.staff-card-header,.result-card-head,.detail-grid) > * {
+  min-width: 0;
+}
+.interior :is(.news-item,.card-list-item,.legal-content,.step-body,.book-info) p {
+  font-size: 1rem;
+  line-height: 1.7;
+  color: #c6c6cb;
+}
+.interior :is(.news-item,.card-list-item,.legal-content,.book-info) h3 {
+  font: 700 1.2rem/1.35 var(--label);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.interior :is(.news-date,.coaching-intake-kicker,.coaching-duo-kicker,.step-number) {
+  color: var(--accent);
+  font-weight: 700;
+}
+.interior .step-number { font: 400 1.5rem/1 var(--display); border-radius: 5px; }
+.interior .wiki-category-tab { border-radius: 5px; }
+.interior .wiki-category-tab.active { color: var(--bg); }
+.interior .pricing-grid { row-gap: 36px; }
+.interior .pricing-badge { font: 700 .74rem/1.5 var(--label); border-radius: 4px; }
+.interior :is(.steps-list,.steps-cta,.legal-content,.coaching-guide-intro,.coaching-duos-grid,.wiki-category-tabs) {
+  margin-inline: auto;
+}
+.interior :is(.coaching-guide-intro,.steps-cta,.pricing-page-cta) { text-align: center; }
+.interior :is(.steps-list,.coaching-guide-intro,.steps-cta) { max-width: 820px; }
+.interior .avatar-initials {
+  display: grid;
+  place-items: center;
+  background: #222328;
+  border: 1px solid var(--card-accent, var(--accent));
+  color: var(--text);
+  font: 400 1.25rem/1 var(--display);
+}
+.interior .player-card { display: flex; flex-direction: column; align-items: start; }
+.interior .player-card .meta-row { width: 100%; margin-top: auto; }
+.interior .player-card .role { margin-bottom: 16px; }
+.interior #member-duos-section { margin-top: 48px; }
+.interior .results-toolbar { border-radius: 7px; }
+.interior .results-toolbar :is(input,select) { border-radius: 4px; }
+.interior .wiki-category-tabs { justify-content: center; }
+.interior[data-page="coaching"] main > p { text-align: center; }
+.interior[data-page="coaching"] main > p .back-link { text-transform: none; letter-spacing: 0; font-size: .97rem; }
+.interior:is([data-page="news"],[data-page="wiki"],[data-page="threads"],[data-page="vod-reviews"],
+  [data-page="roadmap"],[data-page="about"]) main { max-width: calc(920px + 2 * var(--edge)); }
+.interior .markdown-body { line-height: 1.75; }
+.interior .markdown-body :is(h2,h3) { margin-block: 1.5em .6em; }
+.interior .markdown-body :is(img,video,iframe) { max-width: 100%; }
+.interior .markdown-body :is(pre,table) { display: block; max-width: 100%; overflow-x: auto; }
+.interior .missing-page { text-align: center; }
+.interior .missing-page h1 { color: var(--accent); font-size: clamp(6rem, 14vw, 12rem); }
+.interior .missing-page h1::after { display: none; }
+.interior .book-grid { grid-template-columns: repeat(auto-fill,minmax(min(340px,100%),1fr)); }
+.interior .book-info { min-width: 0; }
+.interior .staff-grid { grid-template-columns: repeat(auto-fit,minmax(min(300px,100%),1fr)); }
+@media (max-width: 720px) {
+  .interior .page-title { font-size: clamp(2.25rem, 10.5vw, 4rem); }
+  .interior .section-title { font-size: 1.48rem; }
+  .interior .step-card { gap: 16px; }
+  .interior .results-grid, .interior .pricing-grid, .interior .testimonial-grid { grid-template-columns: minmax(0,1fr); }
+  .interior .hero-button { white-space: normal; max-width: 100%; text-align: center; }
+  .interior .step-body, .interior .staff-card-header > *, .interior .player-detail-header > * { min-width: 0; }
+}

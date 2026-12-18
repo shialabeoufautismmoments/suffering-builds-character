@@ -16,8 +16,21 @@ window.__siteDataPromise = (async () => {
   }
 })();
 
+// External profile images can expire. Preserve the layout with initials.
+if (document.body?.classList.contains("interior")) {
+  document.addEventListener("error", event => {
+    const image = event.target;
+    if (!image.matches?.("img.player-avatar, img.results-avatar")) return;
+    const badge = document.createElement("div");
+    badge.className = image.className + " avatar-initials";
+    badge.textContent = image.alt.trim().split(/\s+/).slice(0, 2).map(word => word[0]).join("").toUpperCase();
+    image.replaceWith(badge);
+  }, true);
+}
+
 function currentFile() {
-  return window.location.pathname.split("/").pop() || "index.html";
+  const file = window.location.pathname.split("/").pop();
+  return file && !file.includes(".") ? file + ".html" : file || "index.html";
 }
 
 function escapeSiteHtml(value) {
@@ -54,7 +67,7 @@ function buildNavHtml(site, pages) {
   const builtinHtml = topLevel.map(item => {
     const kids = childrenOf(item.id);
     const ownActive = item.path && item.path === file;
-    const kidActive = kids.some(k => k.path === file);
+    const kidActive = kids.some(k => k.path === file && k.parents.split(",")[0].trim() === item.id);
     const activeClass = (ownActive || kidActive) ? " active" : "";
 
     const trigger = item.path
@@ -295,6 +308,16 @@ document.addEventListener("DOMContentLoaded", async () => {
   setupSiteAnalytics();
   const { site, pages } = await window.__siteDataPromise;
   applySiteSettings(site);
+
+  const title = document.querySelector('.interior .page-title');
+  if (title && title.textContent.trim()) {
+    const words = title.textContent.trim().split(/\s+/);
+    if (words.length > 1) {
+      const last = document.createElement('em');
+      last.textContent = words.pop();
+      title.replaceChildren(words.join(' ') + ' ', last);
+    }
+  }
 
   const navEl = document.getElementById("site-nav");
   if (navEl) navEl.innerHTML = buildNavHtml(site, pages);
