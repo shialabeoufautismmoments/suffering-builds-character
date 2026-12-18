@@ -11,8 +11,48 @@ const clean = (value, max) => String(value ?? "")
 
 const oneLine = (value, max) => clean(value, max).replace(/\s+/g, " ");
 
-function validWebhook(url) {
-  return /^https:\/\/(?:discord|discordapp)\.com\/api\/webhooks\/\d+\/[\w-]+$/i.test(oneLine(url, 500));
+const env = key => String(globalThis.Netlify?.env?.get?.(key) || process.env[key] || "").trim();
+
+function intakeWebhook(value) {
+  const match = /^https:\/\/(?:discord|discordapp)\.com\/api\/(?:v\d+\/)?webhooks\/(\d+)\/([\w-]+)\/?(?:\?wait=(?:true|false))?$/i.exec(value);
+  if (!match) return "";
+  return `https://discord.com/api/webhooks/${match[1]}/${match[2]}?wait=true`;
+}
+
+async function deliverIntake(payload, leadId) {
+  const webhook = intakeWebhook(env("DISCORD_INTAKE_WEBHOOK_URL"));
+  const token = env("DISCORD_BOT_TOKEN");
+  const channel = env("DISCORD_INTAKE_CHANNEL_ID");
+  const destinations = [];
+  if (webhook) destinations.push({ url: webhook, via: "webhook" });
+  if (token && /^\d{17,20}$/.test(channel)) {
+    destinations.push({ url: `https://discord.com/api/v10/channels/${channel}/messages`, via: "bot" });
+  }
+  if (!destinations.length) {
+    console.error(`Lead ${leadId} saved. Configure DISCORD_INTAKE_WEBHOOK_URL or DISCORD_BOT_TOKEN with DISCORD_INTAKE_CHANNEL_ID.`);
+  }
+
+  for (const { url, via } of destinations) {
+    const headers = { "Content-Type": "application/json" };
+    if (via === "bot") headers.Authorization = `Bot ${token}`;
+    try {
+      const response = await fetch(url, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(via === "webhook" ? { ...payload, username: "HONE Coaching Intake" } : payload),
+        redirect: "error",
+        signal: AbortSignal.timeout(4000),
+      });
+      if (response.ok) return true;
+      console.error(`Discord intake ${via} returned HTTP ${response.status} for saved lead ${leadId}.`);
+    } catch {
+      // A lost response can mean Discord already posted it. Avoid a duplicate
+      // and keep credentials from the request URL out of the logs.
+      console.error(`Could not confirm Discord intake ${via} delivery for saved lead ${leadId}.`);
+      return false;
+    }
+  }
+  return false;
 }
 
 function optionalHttpUrl(value) {
@@ -99,17 +139,7 @@ export default async (request) => {
     console.error("Could not update anonymous application analytics:", error);
   }
 
-  const webhook = process.env.DISCORD_INTAKE_WEBHOOK_URL || "";
-  const botToken = oneLine(process.env.DISCORD_BOT_TOKEN, 200);
-  const channelId = oneLine(process.env.DISCORD_INTAKE_CHANNEL_ID, 30);
-  const useWebhook = validWebhook(webhook);
-  const useBot = !!botToken && /^\d{17,20}$/.test(channelId);
-  if (!useWebhook && !useBot) {
-    console.error("Configure DISCORD_INTAKE_WEBHOOK_URL or DISCORD_BOT_TOKEN with DISCORD_INTAKE_CHANNEL_ID.");
-    return json({ ok: true, delivered: false, leadId: lead.id });
-  }
-
-  const siteUrl = String(process.env.URL || "https://sufferingbuildscharacter.com").replace(/\/$/, "");
+  const siteUrl = (env("URL") || "https://sbchone.com").replace(/\/$/, "");
   const hqUrl = `${siteUrl}/apps/hq/?view=waitlist&lead=${encodeURIComponent(lead.id)}`;
 
   const fields = [
@@ -124,39 +154,19 @@ export default async (request) => {
   if (application.referralCode) fields.push({ name: "Referral", value: application.referralCode, inline: true });
   if (application.utmCampaign) fields.push({ name: "Campaign", value: application.utmCampaign, inline: true });
 
-  try {
-    const discordPayload = {
-      username: "HONE Coaching Intake",
-      allowed_mentions: { parse: [] },
-      embeds: [{
-        title: `New coaching application — ${application.name}`,
-        description: `**What they want to improve**\n${application.goals}`,
-        url: hqUrl,
-        color: 0x8f00ff,
-        fields: [...fields, { name: "Pipeline", value: `[Open saved lead in Coach HQ](${hqUrl})`, inline: false }],
-        footer: { text: `Saved lead ${lead.id} • sufferingbuildscharacter.com` },
-        timestamp: new Date().toISOString(),
-      }],
-    };
-    const destination = useWebhook
-      ? webhook
-      : `https://discord.com/api/v10/channels/${channelId}/messages`;
-    const response = await fetch(destination, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(useWebhook ? {} : { "Authorization": `Bot ${botToken}` }),
-      },
-      body: JSON.stringify(useWebhook
-        ? discordPayload
-        : { allowed_mentions: discordPayload.allowed_mentions, embeds: discordPayload.embeds }),
-    });
-    if (!response.ok) throw new Error(`Discord webhook returned ${response.status}.`);
-    return json({ ok: true, delivered: true, leadId: lead.id });
-  } catch (error) {
-    console.error("Could not deliver coaching application:", error);
-    return json({ ok: true, delivered: false, leadId: lead.id });
-  }
+  const delivered = await deliverIntake({
+    allowed_mentions: { parse: [] },
+    embeds: [{
+      title: `New coaching application — ${application.name}`,
+      description: `**What they want to improve**\n${application.goals}`,
+      url: hqUrl,
+      color: 0x8f00ff,
+      fields: [...fields, { name: "Pipeline", value: `[Open saved lead in Coach HQ](${hqUrl})`, inline: false }],
+      footer: { text: `Saved lead ${lead.id} • HONE Coaching` },
+      timestamp: new Date().toISOString(),
+    }],
+  }, lead.id);
+  return json({ ok: true, delivered, leadId: lead.id });
 };
 
 export const config = {

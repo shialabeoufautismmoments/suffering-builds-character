@@ -822,18 +822,24 @@ any extra build settings.
 
 ### Discord coaching applications
 
-The homepage coaching-match form submits to
-`netlify/functions/coaching-intake.mjs`; the browser never receives a Discord
-webhook or bot token. Configure one of these delivery methods in **Netlify →
-Project configuration → Environment variables**, with access for Functions:
+The homepage form saves each application in **Coach HQ → Leads** before
+`netlify/functions/coaching-intake.mjs` alerts Discord. In **Netlify → Project
+configuration → Environment variables**, give the following settings access
+to Functions in production and redeploy after making changes.
 
-- Recommended: `DISCORD_INTAKE_WEBHOOK_URL` — create a webhook for the private
-  coaching-intake channel in Discord and paste its full URL here.
-- Bot alternative: `DISCORD_BOT_TOKEN` plus `DISCORD_INTAKE_CHANNEL_ID` — the
-  bot must be in the server and allowed to send messages and embeds in that
-  channel.
+- For bot delivery, set `DISCORD_BOT_TOKEN` and `DISCORD_INTAKE_CHANNEL_ID`.
+  Copy the channel ID from private **#coaching-forms**. The bot needs View
+  Channel, Send Messages and Embed Links there. The server ID alone cannot
+  route a form.
+- For webhook delivery, set `DISCORD_INTAKE_WEBHOOK_URL` to the private
+  channel's webhook URL. If both methods are configured, the function tries
+  the webhook first and uses the bot if Discord rejects the webhook request.
 
-Redeploy after adding the variables. The endpoint validates and length-limits
+If a notification fails, check **Coach HQ → Leads** for the application and
+the Netlify `coaching-intake` logs for the failure. Previously saved forms
+are never automatically reposted. Keep webhook URLs and bot tokens private.
+
+The endpoint validates and length-limits
 every field, disables Discord mentions, includes a honeypot, accepts only HTTP(S)
 VOD links, and rate-limits each IP/domain to five submissions per minute.
 
@@ -928,6 +934,7 @@ are accepted as command inputs but are never echoed by the bot's response.
    Developer Mode**, then copy:
 
    - the coaching server ID (`DISCORD_GUILD_ID`),
+   - the private application channel ID (`DISCORD_INTAKE_CHANNEL_ID`),
    - the default reminders channel ID (`DISCORD_REMINDER_CHANNEL_ID`),
    - a private staff audit channel ID (`DISCORD_AUDIT_CHANNEL_ID`),
    - the channel for the public daily match totals
@@ -945,6 +952,7 @@ are accepted as command inputs but are never echoed by the bot's response.
    DISCORD_PUBLIC_KEY=f4a732ae0b047c1d622b70e603ee13a63320855cc71a5203edb36c60f4fe51dc
    DISCORD_BOT_TOKEN=<the newly reset token>
    DISCORD_GUILD_ID=<server ID>
+   DISCORD_INTAKE_CHANNEL_ID=<private coaching-forms channel ID>
    DISCORD_REMINDER_CHANNEL_ID=<channel ID>
    DISCORD_AUDIT_CHANNEL_ID=<private staff channel ID>
    DISCORD_DAILY_SUMMARY_CHANNEL_ID=<daily summary channel ID>

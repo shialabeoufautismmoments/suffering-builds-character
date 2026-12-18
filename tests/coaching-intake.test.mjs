@@ -1,0 +1,110 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { setEnvironmentContext } from "@netlify/blobs";
+import intake from "../netlify/functions/coaching-intake.mjs";
+
+const bot = { DISCORD_BOT_TOKEN: "fixture-bot", DISCORD_INTAKE_CHANNEL_ID: "154000000000000001" };
+const channel = `https://discord.com/api/v10/channels/${bot.DISCORD_INTAKE_CHANNEL_ID}/messages`;
+const webhook = "https://discord.com/api/webhooks/154000000000000002/fixture-hook";
+const application = {
+  name: "Test Player", discord: "testplayer", game: "Overwatch", rank: "Gold", role: "Support",
+  service: "Individual coaching", availability: "Weekends UTC", goals: "Improve positioning", consent: true,
+};
+
+async function submit(t, settings, { failSave = false, hookStatus = 200, botStatus = 200 } = {}) {
+  const previous = { netlify: globalThis.Netlify, env: process.env, context: globalThis.netlifyBlobsContext };
+  t.after(() => {
+    globalThis.Netlify = previous.netlify;
+    process.env = previous.env;
+    globalThis.netlifyBlobsContext = previous.context;
+  });
+  process.env = {};
+  globalThis.netlifyBlobsContext = undefined;
+  globalThis.Netlify = { env: new Map(Object.entries(settings)) };
+  const edgeURL = "https://blobs.test";
+  setEnvironmentContext({ edgeURL, uncachedEdgeURL: edgeURL, siteID: "fixture", token: "test" });
+
+  const blobs = new Map();
+  const calls = [];
+  t.mock.method(console, "error", () => {});
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    const { origin, pathname } = new URL(url);
+    if (origin === edgeURL) {
+      if (options.method.toUpperCase() === "PUT") {
+        if (failSave && pathname.includes("/lead/")) return new Response(null, { status: 412 });
+        blobs.set(pathname, options.body);
+        return new Response(null, { headers: { etag: "test" } });
+      }
+      return new Response(blobs.get(pathname), { status: blobs.has(pathname) ? 200 : 404 });
+    }
+    const auth = new Headers(options.headers).get("authorization");
+    calls.push({ url: String(url), auth, method: options.method, body: options.body, saved: [...blobs.keys()] });
+    if (hookStatus === "timeout") throw new Error(`Timeout calling ${url}`);
+    return Response.json({ id: "154000000000000003" }, { status: String(url) === channel ? botStatus : hookStatus });
+  });
+
+  const response = await intake(new Request("https://site.test/api/coaching-intake", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(application),
+  }));
+  const result = await response.json();
+  assert.doesNotMatch(JSON.stringify(console.error.mock.calls.map(call => call.arguments.map(String))), /fixture-hook|fixture-bot/);
+  assert.equal(response.status, failSave ? 503 : 200);
+  if (!failSave) {
+    assert.equal(result.ok, true);
+    const key = [...blobs.keys()].find(path => path.endsWith(`/lead/${result.leadId}`));
+    assert.ok(key, "The application must be available in Coach HQ");
+    assert.equal(JSON.parse(blobs.get(key)).goals, application.goals);
+    for (const call of calls) {
+      assert.ok(call.saved.includes(key), "The lead must be saved before contacting Discord");
+      assert.equal(call.method, "POST");
+      assert.equal(call.auth, call.url === channel ? "Bot fixture-bot" : null);
+      const payload = JSON.parse(call.body);
+      assert.deepEqual(payload.allowed_mentions, { parse: [] });
+      assert.ok(payload.embeds[0].title.includes(application.name));
+      assert.equal(new URL(payload.embeds[0].url).searchParams.get("lead"), result.leadId);
+    }
+  }
+  return { delivered: result.delivered, destinations: calls.map(call => call.url) };
+}
+
+test("intake uses the explicit bot channel from Netlify.env", async t => {
+  assert.deepEqual(await submit(t, bot), { delivered: true, destinations: [channel] });
+});
+
+test("intake accepts wait=true and never sends bot credentials to the webhook", async t => {
+  const url = `${webhook}?wait=true`;
+  const result = await submit(t, { ...bot, DISCORD_INTAKE_WEBHOOK_URL: url });
+  assert.deepEqual(result, { delivered: true, destinations: [url] });
+});
+
+test("a deleted intake webhook falls back to the configured bot channel", async t => {
+  const result = await submit(t, { ...bot, DISCORD_INTAKE_WEBHOOK_URL: webhook }, { hookStatus: 404 });
+  assert.deepEqual(result, { delivered: true, destinations: [`${webhook}?wait=true`, channel] });
+});
+
+test("an unconfirmed webhook response does not trigger a potential duplicate bot post", async t => {
+  const result = await submit(t, { ...bot, DISCORD_INTAKE_WEBHOOK_URL: webhook }, { hookStatus: "timeout" });
+  assert.deepEqual(result, { delivered: false, destinations: [`${webhook}?wait=true`] });
+});
+
+test("intake never forwards application data to a lookalike webhook host", async t => {
+  const url = webhook.replace("discord.com", "discord.com.example.test");
+  assert.deepEqual(await submit(t, { DISCORD_INTAKE_WEBHOOK_URL: url }), { delivered: false, destinations: [] });
+});
+
+test("intake without Discord configuration keeps the lead private", async t => {
+  assert.deepEqual(await submit(t, {}), { delivered: false, destinations: [] });
+});
+
+test("intake never guesses a channel from the bot and guild", async t => {
+  const settings = { DISCORD_BOT_TOKEN: bot.DISCORD_BOT_TOKEN, DISCORD_GUILD_ID: "154000000000000004" };
+  assert.deepEqual(await submit(t, settings), { delivered: false, destinations: [] });
+});
+
+test("a failed save prevents any Discord requests", async t => {
+  assert.deepEqual((await submit(t, bot, { failSave: true })).destinations, []);
+});
+
+test("Discord permission errors leave the saved lead intact", async t => {
+  assert.deepEqual(await submit(t, bot, { botStatus: 403 }), { delivered: false, destinations: [channel] });
+});

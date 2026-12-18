@@ -271,12 +271,14 @@ function setupCoachingIntake(site) {
         body: JSON.stringify(payload)
       });
       const result = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(result.error || "Your application could not be sent right now.");
+      if (!response.ok || result.ok !== true) throw new Error(result.error || "Your application could not be sent right now.");
       form.reset();
       showStep(0, false);
       status.className = "coaching-intake-status success";
       status.setAttribute("role", "status");
-      status.textContent = `Application received. The HONE team will usually contact you on Discord ${responseTime}.`;
+      status.textContent = result.delivered === false
+        ? "Your application is saved. We couldn’t confirm the Discord alert, but our coaches can see your application. You don’t need to submit it again."
+        : `Application received. The HONE team will usually contact you on Discord ${responseTime}.`;
       status.focus();
     } catch (error) {
       status.className = "coaching-intake-status error";
