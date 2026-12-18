@@ -15,8 +15,8 @@
   "availabilityTitle": "Coach availability",
   "followUp": "Share your time zone and preferred hours in the application. We’ll follow up on Discord {responseTime}.",
   "bringTitle": "What to bring",
-  "bring": "Your usual heroes, current rank and one situation where you’re unsure whether to farm, push or join a fight.",
-  "practiceTitle": "Try this in your next review",
-  "practice": "Watch the first time you leave lane. Note your wave position, what you expected to gain and what happened to your guardian while you were away.",
+  "bring": "Your usual heroes, current rank and some game VODs.",
+  "practiceTitle": "Still struggling?",
+  "practice": "HONE has coaches available in the discord at all times to answer questions and address concerns.",
   "resultsTitle": "Player results"
 }
