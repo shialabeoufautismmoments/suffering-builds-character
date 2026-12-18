@@ -4,16 +4,12 @@
   "reviewTitle": "What we’ll review",
   "topics": [
     {
-      "title": "Laning",
-      "description": "Review how you trade damage while securing and denying souls. Notice when chasing a hit costs you a last hit or leaves you exposed."
+      "description": "We review codes and VODs of the player to determine weaknesses and strengths.",
+      "title": "Diagnosis"
     },
     {
-      "title": "Item choices",
-      "description": "Compare your first purchases with the pressure in your lane. Decide when an early defensive item would buy more time to farm."
-    },
-    {
-      "title": "Rotations",
-      "description": "Look at the wave and the next vulnerable objective before leaving lane. Weigh the likely gain against what your team gives up."
+      "description": "We work with the player to develop their skills and work on weaknesses while maintaining strengths.",
+      "title": "Development"
     }
   ],
   "availabilityTitle": "Coach availability",
