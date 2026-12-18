@@ -99,11 +99,11 @@
   ],
   "coachingDuos": [
     {
-      "secondCoachId": "eoo",
+      "secondCoachId": "ash",
       "enabled": true,
       "ctaLabel": "Apply for Duo Coaching",
       "firstCoachId": "psev",
-      "price": "$60 USD / hour",
+      "price": "$25 USD/Session (2 Session Minimum)",
       "name": "Mechanics + Macro Duo",
       "featured": true,
       "tagline": "Two coaching perspectives, one coordinated development plan.",
