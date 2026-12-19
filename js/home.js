@@ -178,7 +178,7 @@ function setupCoachingIntake(site, overwatch, catalog) {
     const note = document.getElementById("coaching-payment-note");
     note.hidden = !item;
     note.textContent = payNow ? `Next you’ll pay ${usd(charge.unitAmount * charge.minimum)}` +
-      (charge.minimum > 1 ? ` for ${charge.minimum} sessions` : "") + " on Stripe’s secure checkout, then set a time with your coach."
+      (charge.minimum > 1 ? ` for ${charge.minimum} sessions` : "") + " on Stripe’s secure checkout, then set a time with your coach. Cancel at least 24 hours before your session for a full refund. After that, there’s no refund."
       : charge ? `We’ll confirm your booking on Discord ${responseTime}.`
       : `This session doesn’t have a set price. We’ll confirm the price with you on Discord ${responseTime}.`;
     button.textContent = payNow ? "Continue to payment" : charge ? "Request booking" : "Send request";

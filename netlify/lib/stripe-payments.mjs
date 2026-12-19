@@ -77,7 +77,7 @@ export async function openLeadCheckout(lead, origin) {
       },
     }],
     payment_intent_data: { description: `HONE coaching: ${lead.packageName}`, metadata },
-    custom_text: { submit: { message: `Next, you'll set a time with your coach. Our [Cancellation & Refund Policy](${origin}/refund-policy.html) applies.` } },
+    custom_text: { submit: { message: `Next, you'll set a time with your coach. Cancel at least 24 hours before your session for a full refund. Later cancellations and missed sessions aren't refunded. [Full policy](${origin}/refund-policy.html)` } },
     // Turn this on only after adding a tax registration in Stripe.
     automatic_tax: { enabled: env("STRIPE_AUTOMATIC_TAX") === "true" },
     success_url: `${origin}${bookingPath(lead)}`,
