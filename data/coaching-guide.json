@@ -45,7 +45,7 @@
       "ctaUrl": "index.html?game=Overwatch&focus=both&service=duo#coaching-intake"
     },
     {
-      "enabled": true,
+      "enabled": false,
       "ctaLabel": "Explore Team Coaching",
       "bestFor": "Overwatch teams that want structured development for two player slots.",
       "sourceName": "Pro Package",
@@ -60,7 +60,7 @@
       "ctaUrl": "team-coaching.html"
     },
     {
-      "enabled": true,
+      "enabled": false,
       "ctaLabel": "Explore Team Coaching",
       "bestFor": "Larger rosters, Valorant teams, or organizations needing more coached player slots.",
       "sourceName": "Elite Package",
