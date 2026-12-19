@@ -214,10 +214,7 @@ async function renderCoachingPage() {
 
   const { site } = await window.__siteDataPromise;
   if (isPageDisabled(site, "coaching")) {
-    renderPageUnavailable(coachesGrid);
-    coachingDuosSection.hidden = true;
-    testimonialGrid.innerHTML = "";
-    packagesSection.hidden = true;
+    renderPageUnavailable(document.querySelector("main"));
     return;
   }
 

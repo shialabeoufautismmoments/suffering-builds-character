@@ -1,3 +1,5 @@
+import { canRequestGamesense, coachingPreset } from "../apps/shared/coaching-focus.mjs";
+
 function formatDate(iso) {
   return new Date(iso + "T00:00:00").toLocaleDateString(undefined, {
     year: "numeric", month: "long", day: "numeric"
@@ -207,7 +209,8 @@ function setupCoachingIntake(site, overwatch) {
   document.querySelectorAll("[data-response-time]").forEach(element => { element.textContent = responseTime; });
   const labels = {
     name: "Your name", discord: "Your Discord username", game: "A game", rank: "Your current rank",
-    role: "Your role or heroes", service: "A coaching preference", availability: "Your availability and time zone",
+    otherGame: "Your game name", coachingFocus: "A coaching focus",
+    role: "Your role or heroes", service: "A coaching format", availability: "Your availability and time zone",
     vodUrl: "A complete VOD or replay URL", goals: "Your coaching goals", consent: "Your agreement to the policies",
   };
   let currentStep = 0;
@@ -219,7 +222,17 @@ function setupCoachingIntake(site, overwatch) {
     if (stepNumber) stepNumber.textContent = `${currentStep + 1} / ${panels.length}`;
     if (stepLabel) stepLabel.textContent = currentStep ? "Goals" : "Player details";
     if (progress) progress.style.width = `${((currentStep + 1) / panels.length) * 100}%`;
-    if (moveFocus) panels[currentStep]?.querySelector("input, select, textarea")?.focus({ preventScroll: true });
+    if (currentStep === 1) {
+      document.getElementById("coaching-summary").textContent = [
+        selectedGame(), focus.selectedOptions[0].text,
+        service.value !== "Not sure" && service.value,
+        coach.value && coach.selectedOptions[0].text.split(" · ")[0]
+      ].filter(Boolean).join(" · ");
+    }
+    if (moveFocus) {
+      panels[currentStep].querySelector("input, select, textarea")?.focus({ preventScroll: true });
+      document.getElementById("coaching-intake").scrollIntoView();
+    }
   }
 
   function validateField(field) {
@@ -243,6 +256,11 @@ function setupCoachingIntake(site, overwatch) {
   }
 
   const game = document.getElementById("coaching-game");
+  const otherGame = form.elements.otherGame;
+  const selectedGame = () => otherGame.disabled ? game.value : otherGame.value.trim();
+  const coach = form.elements.preferredCoachId;
+  const focus = form.elements.coachingFocus;
+  const duo = service.querySelector('[value="Coaching duo"]');
   const rank = document.getElementById("coaching-rank");
   const role = document.getElementById("coaching-role");
   const rankPicker = document.getElementById("coaching-rank-picker");
@@ -259,7 +277,26 @@ function setupCoachingIntake(site, overwatch) {
   let active;
   const heroList = () => [...active.heroes.keys()].join(", ");
 
+  function syncFocus() {
+    const overwatch = game.value === "Overwatch";
+    const canAsk = canRequestGamesense(game.value, coach.value);
+    for (const option of focus.options) {
+      if (!option.value || option.value === "Mechanics") continue;
+      option.hidden = option.disabled = Boolean(game.value) && !canAsk;
+      const label = option.value === "Both" ? "Mechanics and gamesense" : "Gamesense";
+      option.text = overwatch ? label : canAsk ? "Ask about " + label.toLowerCase() : label + " (Overwatch)";
+    }
+    if (game.value && !canAsk) focus.value = "Mechanics";
+    duo.hidden = duo.disabled = !overwatch;
+    if (service.value === duo.value && (!overwatch || focus.value !== "Both")) service.value = "Not sure";
+    if (focus.value) validateField(focus);
+  }
+
   function syncGameFields() {
+    otherGame.disabled = game.value !== "Other";
+    document.getElementById("coaching-other-field").hidden = otherGame.disabled;
+    window.CoachingPages?.updateStatus();
+    syncFocus();
     if (active) active.rank = rankPicker.value;
     active = drafts.get(game.value);
     if (active) {
@@ -330,14 +367,45 @@ function setupCoachingIntake(site, overwatch) {
   }
 
   game.addEventListener("change", syncGameFields);
+  coach.addEventListener("change", syncFocus);
+  focus.addEventListener("change", () => {
+    if (!game.value && focus.value && focus.value !== "Mechanics") {
+      game.value = "Overwatch";
+      syncGameFields();
+      validateField(game);
+    } else syncFocus();
+  });
+  service.addEventListener("change", () => {
+    if (service.value === duo.value) {
+      focus.value = "Both";
+      validateField(focus);
+    }
+  });
   hero.addEventListener("change", () => {
     if (hero.value) active.heroes.set(hero.value, hero.selectedOptions[0].label);
     renderHeroPicks();
   });
-  const requestedGame = params.get("game");
-  if (requestedGame && drafts.has(requestedGame)) game.value = requestedGame;
-  syncGameFields();
-  window.CoachingPages?.updateStatus();
+  function applyPreset(search) {
+    const preset = coachingPreset(search);
+    if (preset.game && [...game.options].some(option => option.value === preset.game)) {
+      game.value = preset.game;
+      validateField(game);
+    }
+    if (preset.focus) focus.value = preset.focus;
+    if (preset.service) service.value = preset.service;
+    syncGameFields();
+  }
+  applyPreset(params);
+
+  // Switching focus from the masthead should keep a partially filled application.
+  for (const link of document.querySelectorAll(".focus-actions a")) {
+    link.addEventListener("click", event => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      applyPreset(new URL(link.href).searchParams);
+      showStep(0);
+    });
+  }
 
   form.querySelectorAll("input, select, textarea").forEach(field => {
     field.addEventListener("blur", () => validateField(field));
@@ -350,17 +418,14 @@ function setupCoachingIntake(site, overwatch) {
   });
   back?.addEventListener("click", () => showStep(0));
 
-  if (new URLSearchParams(window.location.search).get("service") === "duo") {
-    service.value = "Coaching duo";
-  }
-
   showStep(0, false);
 
   form.addEventListener("coach-unavailable", () => {
+    syncFocus();
     showStep(0, false);
     status.className = "coaching-intake-status error";
     status.setAttribute("role", "alert");
-    status.textContent = "Coach availability changed. Review your choice or continue without a preference.";
+    status.textContent = "Coach availability changed. Review your coach and coaching focus before continuing.";
     const picker = form.elements.preferredCoachId;
     (picker.disabled ? game : picker).focus();
   });
@@ -385,6 +450,10 @@ function setupCoachingIntake(site, overwatch) {
 
     try {
       const formData = new FormData(form);
+      if (!otherGame.disabled) {
+        formData.set("game", selectedGame());
+        formData.delete("otherGame");
+      }
       if (!hero.disabled) formData.set("role", heroList());
       const payload = Object.fromEntries(formData.entries());
       payload.consent = formData.get("consent") === "on";
@@ -403,7 +472,6 @@ function setupCoachingIntake(site, overwatch) {
       }
       if (!response.ok || result.ok !== true) throw new Error(result.error || "Your application could not be sent right now.");
       form.reset();
-      window.CoachingPages?.updateStatus();
       active = null;
       for (const draft of drafts.values()) {
         draft.rank = "";

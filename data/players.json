@@ -7,14 +7,14 @@
         "twitter": "https://x.com/psevpsevpsev",
         "pyvno": "https://pyvno.xyz/psev"
       },
-      "bio": "Founder of Hone, leader of the Overwatch Division",
+      "bio": "Hone founder and Overwatch division lead. In Overwatch, psev coaches mechanics, gamesense, or both. In all other games, psev coaches mechanics.",
       "joined": "2026-08-23",
       "accent": "#00ceff",
       "name": "psev",
-      "rank": "Champion 4",
+      "rank": "Champion 4 (Overwatch)",
       "photo": "/assets/uploads/hkbir2awkaeb_ve.jpg",
-      "game": "Overwatch",
-      "role": "Micro Coach",
+      "game": "All games",
+      "role": "Mechanics Coach",
       "country": "CA",
       "isStaff": true,
       "id": "psev"
@@ -118,12 +118,12 @@
       "ctaLabel": "Apply for Duo Coaching",
       "firstCoachId": "psev",
       "price": "$25 USD/Session (2 Session Minimum)",
-      "name": "Mechanics + Macro Duo",
+      "name": "Overwatch Mechanics + Gamesense Duo",
       "featured": true,
-      "tagline": "Two coaching perspectives, one coordinated development plan.",
-      "description": "Work with psev and EOO together to connect mechanics, positioning, decision-making, and execution instead of training each skill in isolation.",
-      "features": "Mechanics and aim development\nMacro, positioning, and decision-making\nCoordinated feedback from both coaches",
-      "ctaUrl": "index.html?service=duo#coaching-intake"
+      "tagline": "Work with psev and Ash on both parts of your Overwatch game.",
+      "description": "Bring a fight from your replay. Both coaches will review how you took the fight and how you aimed once it started.",
+      "features": "Mechanics and aim development\nGamesense, positioning and fight timing\nCoordinated feedback from both coaches",
+      "ctaUrl": "index.html?game=Overwatch&focus=both&service=duo#coaching-intake"
     }
   ]
 }

@@ -13,6 +13,7 @@ const Waitlist = {
 
 Waitlist.isRemote = () => !!(window.COACHSBC_WEB && window.api.coachLeadsGet);
 Waitlist.isOpen = lead => !['Closed', 'Archived'].includes(lead.status || 'New');
+Waitlist.focusLabel = lead => lead.coachingFocus === 'Both' ? 'Mechanics and gamesense' : lead.coachingFocus;
 Waitlist.coachName = id => ((DB.coaches || []).find(coach => coach.id === id) || {}).name || 'Unassigned';
 Waitlist.all = function () {
   const remoteIds = new Set(Waitlist.items.map(lead => lead.id));
@@ -143,7 +144,16 @@ Waitlist.card = function (lead) {
     <div class="lead-card-main">
       <div class="lead-card-title"><div><h2>${UI.escape(lead.name || lead.discord || 'Unnamed lead')}</h2><p>${UI.escape(lead.discord || 'No Discord username')} · ${UI.escape(lead.game || 'Game not provided')} · ${UI.escape(lead.rank || 'Rank not provided')}</p></div><span class="lead-source">${UI.escape(lead.source || 'manual')}</span></div>
       <p class="lead-goals">${UI.escape(lead.goals || lead.internalNotes || 'No coaching goals recorded.')}</p>
-      <div class="lead-meta"><span>Submitted ${submitted}</span>${lead.preferredCoachName ? `<span>Preferred coach: ${UI.escape(lead.preferredCoachName)}</span>` : ''}${lead.service ? `<span>${UI.escape(lead.service)}</span>` : ''}${lead.role ? `<span>${UI.escape(lead.role)}</span>` : ''}${lead.referralCode ? `<span>Referral: ${UI.escape(lead.referralCode)}</span>` : ''}${lead.utmCampaign ? `<span>Campaign: ${UI.escape(lead.utmCampaign)}</span>` : ''}${lead.landingPath ? `<span>Landing: ${UI.escape(lead.landingPath)}</span>` : ''}</div>
+      <div class="lead-meta">
+        <span>Submitted ${submitted}</span>
+        ${lead.coachingFocus ? `<span>Coaching focus: ${UI.escape(Waitlist.focusLabel(lead))}</span>` : ''}
+        ${lead.preferredCoachName ? `<span>Preferred coach: ${UI.escape(lead.preferredCoachName)}</span>` : ''}
+        ${lead.service ? `<span>${UI.escape(lead.service)}</span>` : ''}
+        ${lead.role ? `<span>${UI.escape(lead.role)}</span>` : ''}
+        ${lead.referralCode ? `<span>Referral: ${UI.escape(lead.referralCode)}</span>` : ''}
+        ${lead.utmCampaign ? `<span>Campaign: ${UI.escape(lead.utmCampaign)}</span>` : ''}
+        ${lead.landingPath ? `<span>Landing: ${UI.escape(lead.landingPath)}</span>` : ''}
+      </div>
     </div>
     <div class="lead-card-controls">
       <label><span>Status</span><select onchange="Waitlist.quickUpdate('${id}', 'status', this.value)">${Waitlist.statuses.map(value => `<option ${value === status ? 'selected' : ''}>${value}</option>`).join('')}</select></label>
@@ -175,6 +185,7 @@ Waitlist.edit = function (id = '') {
       <label class="field"><span>Player name</span><input id="l-name" value="${f('name')}" placeholder="Player name"></label>
       <label class="field"><span>Discord username</span><input id="l-discord" value="${f('discord')}" placeholder="username"></label>
     </div>
+    ${lead?.coachingFocus ? `<p>Coaching focus: ${UI.escape(Waitlist.focusLabel(lead))}</p>` : ''}
     ${lead?.preferredCoachName ? `<p>Preferred coach: ${f('preferredCoachName')}</p>` : ''}
     <div class="row">
       <label class="field"><span>Game</span><input id="l-game" value="${f('game', 'Overwatch 2')}"></label>
@@ -265,7 +276,8 @@ Waitlist.convert = function (id) {
     const client = {
       id: uid(), name, game: lead.game || 'Overwatch 2', rank: lead.rank || '', role: lead.role || '',
       discord: lead.discord || '', coachId: lead.assignedCoachId || Access.currentCoachId || '',
-      dpi: '', sens: '', cm360: '', notes: lead.internalNotes || lead.goals || '',
+      dpi: '', sens: '', cm360: '',
+      notes: [lead.coachingFocus && `Coaching focus: ${Waitlist.focusLabel(lead)}`, lead.internalNotes || lead.goals].filter(Boolean).join('\n'),
       goals: lead.goals ? [{ id: uid(), text: lead.goals, done: false, createdAt: new Date().toISOString() }] : [], heroes: [], prs: {}, activity: {},
       referralCode: '', createdAt: new Date().toISOString(),
     };

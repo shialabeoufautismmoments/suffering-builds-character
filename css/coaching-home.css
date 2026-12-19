@@ -61,6 +61,38 @@ body.hone {
 .hone .hero-button:hover { border-color: #ff8555; background: #ff8555; }
 .hone .hero-button-secondary { color: var(--text); border-color: #505155; background: #141518c9; }
 .hone .hero-button-secondary:hover { background: #232428; border-color: #999; }
+.hone .focus-actions .hero-button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 24px;
+  min-width: 222px;
+  text-align: left;
+  padding: 13px 20px;
+  font-size: .97rem;
+}
+.focus-actions small { grid-row: 2; font-weight: 600; }
+.focus-actions span { grid-column: 2; grid-row: 1 / 3; }
+.coaching-focus-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.focus-card {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  padding: clamp(22px, 3vw, 36px);
+  border-radius: 7px;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--accent);
+}
+.focus-card:hover { border-color: var(--accent); }
+.focus-card small { font: 700 .78rem var(--label); text-transform: uppercase; color: var(--accent); letter-spacing: .1em; }
+.focus-card h3 { font: 400 clamp(1.65rem, 2.6vw, 2.3rem)/1.2 var(--display); text-transform: uppercase; margin: 10px 0; }
+.focus-card p, .focus-both { color: #c6c6cb; line-height: 1.6; }
+.focus-card p { margin: 0 0 24px; }
+.focus-card strong { margin-top: auto; }
+.focus-card strong span { color: var(--accent); margin-left: 6px; }
+.focus-both { margin: 20px 0 0; }
+.focus-both a { color: var(--text); text-decoration: underline; text-underline-offset: 4px; }
+.focus-both a:hover { color: var(--accent-bright); }
 [data-art] { position: relative; isolation: isolate; overflow: hidden; }
 [data-art="overwatch"] { --tone: #ffac49; }
 [data-art="deadlock"] { --tone: #86dabb; }
@@ -171,7 +203,11 @@ body.hone {
 .hone .home-featured-duo, .hone .card-list-item, .hone .news-item { background: var(--card); border-radius: 7px; }
 .hone .home-featured-duo { max-width: 100%; }
 .hone .coaching-intake-heading h2 { margin-bottom: 10px; }
-.hone .coaching-intake-section, .hone .games { scroll-margin-top: 95px; }
+.hone .coaching-intake-section, .hone .games, #coaching-focuses { scroll-margin-top: 95px; }
+#application-opening { margin-top: 7px; }
+#coaching-other-field[hidden] + #coaching-coach-field[hidden] + .coaching-format { grid-column: 1 / -1; }
+#coaching-summary { margin: 0 0 24px; color: var(--accent); font-weight: 600; overflow-wrap: anywhere; }
+.hone .coaching-intake-grid > * { min-width: 0; }
 .hone .coaching-intake-form :is(input,select,textarea):focus { border-color: var(--accent); box-shadow: none; }
 .hone .coaching-intake-kicker, .hone .home-proof-kicker, .hone .coaching-duo-kicker { color: var(--accent); }
 .hone #coaching-hero-picks button { background: #25262a; border-color: #56575c; }
@@ -220,6 +256,7 @@ body.hone {
   .open-panel { grid-row: 1; }
 }
 @media (max-width: 720px) {
+  .coaching-focus-grid { grid-template-columns: 1fr; }
   .hone .site-header { min-height: 62px; }
   .hone .site-nav.open { overflow-y: auto; max-height: 72vh; }
   .hone .site-nav .nav-top-link { font-size: .9rem; }
@@ -237,6 +274,7 @@ body.hone {
   .game-grid { gap: 12px; }
 }
 @media (max-width: 540px) {
+  .hone .focus-actions .hero-button { width: min(100%, 300px); padding: 11px 16px; }
   .game-grid { grid-template-columns: 1fr; }
   .game-card { padding: 20px; }
   .card-top { position: absolute; right: 20px; top: 20px; font-size: 0; }

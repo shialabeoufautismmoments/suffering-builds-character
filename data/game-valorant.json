@@ -1,26 +1,26 @@
 {
   "heading": "Valorant coaching",
-  "intro": "Review the moments before contact. Improve how you clear angles, coordinate utility and put yourself in position to trade.",
+  "intro": "In Valorant, psev coaches mechanics only. Work on crosshair placement, stopping before you shoot and landing your first burst.",
   "reviewTitle": "What we’ll review",
   "topics": [
     {
       "title": "Crosshair placement",
-      "description": "Trace the first opponent you see each round. Check the height of your crosshair and how far you held it from the corner."
+      "description": "Pause as you round a corner. Check your crosshair height and how far you have to move it to reach the opponent’s head."
     },
     {
-      "title": "Peeking and movement",
-      "description": "Break down a lost duel frame by frame. Check when you stopped, how many angles you exposed and where your first shot went."
+      "title": "Movement and shot timing",
+      "description": "Break down a lost duel frame by frame. Check when you stopped moving and where your first bullet landed."
     },
     {
-      "title": "Utility and trades",
-      "description": "Compare when your utility landed with when your team made contact. Look for a shorter gap between an entry and the trade."
+      "title": "Burst control",
+      "description": "Watch your second burst after a miss. Check whether you gave the rifle time to reset and brought your crosshair back to head height."
     }
   ],
   "availabilityTitle": "Coach availability",
   "followUp": "Share your time zone and preferred hours in the application. We’ll follow up on Discord {responseTime}.",
   "bringTitle": "What to bring",
-  "bring": "Your agents, current rank and a round you want to understand. A recording from your point of view is helpful.",
+  "bring": "Your agents, current rank and a duel where your first shots missed. A recording from your point of view is helpful.",
   "practiceTitle": "Try this in your next review",
-  "practice": "Review five first contacts on one map. Before each opponent appears, predict where their head will be. Compare your prediction with your crosshair when they appear.",
+  "practice": "Review your first duel in five rounds. Pause as the opponent appears and note how often you need to adjust your crosshair up or down to reach head height.",
   "resultsTitle": "Player results"
 }

@@ -123,7 +123,9 @@ async function renderRoster() {
       <a class="player-card" style="--card-accent:${p.accent}" href="player.html?id=${encodeURIComponent(p.id)}">
         ${avatarMarkup(p)}
         <h3>${nameWithFlag(p)}</h3>
-        <p class="role">${p.role} &middot; ${p.game}</p>
+        ${p.id === "psev"
+          ? '<p class="role">Overwatch &middot; Mechanics, gamesense, or both</p><p class="role">All other games &middot; Mechanics</p>'
+          : `<p class="role">${p.role} &middot; ${p.game}</p>`}
         ${partners.has(p.id) ? `<p class="coach-duo-label">Coaching duo with ${nameWithFlag(partners.get(p.id))}</p>` : ""}
         <div class="meta-row">
           <span>Rank</span>

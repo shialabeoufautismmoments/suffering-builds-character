@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { setEnvironmentContext } from "@netlify/blobs";
 import intake from "../netlify/functions/coaching-intake.mjs";
+import { updateCoachingLead } from "../netlify/lib/coaching-leads.mjs";
+import { coaches } from "../netlify/lib/coaching-openings.mjs";
 
 const bot = { DISCORD_BOT_TOKEN: "fixture-bot", DISCORD_INTAKE_CHANNEL_ID: "154000000000000001" };
 const channel = `https://discord.com/api/v10/channels/${bot.DISCORD_INTAKE_CHANNEL_ID}/messages`;
@@ -11,7 +13,10 @@ const application = {
   service: "Individual coaching", availability: "Weekends UTC", goals: "Improve positioning", consent: true,
 };
 
-async function submit(t, settings, { failSave = false, hookStatus = 200, botStatus = 200, preference, entries = [], conflict = false } = {}) {
+async function submit(t, settings, {
+  failSave = false, hookStatus = 200, botStatus = 200, preference, entries = [], conflict = false,
+  fields = {}, invalid = false,
+} = {}) {
   const previous = { netlify: globalThis.Netlify, env: process.env, context: globalThis.netlifyBlobsContext };
   t.after(() => {
     globalThis.Netlify = previous.netlify;
@@ -36,7 +41,7 @@ async function submit(t, settings, { failSave = false, hookStatus = 200, botStat
         blobs.set(pathname, options.body);
         return new Response(null, { headers: { etag: "test" } });
       }
-      return new Response(blobs.get(pathname), { status: blobs.has(pathname) ? 200 : 404 });
+      return new Response(blobs.get(pathname), { status: blobs.has(pathname) ? 200 : 404, headers: { etag: "test" } });
     }
     const auth = new Headers(options.headers).get("authorization");
     calls.push({ url: String(url), auth, method: options.method, body: options.body, saved: [...blobs.keys()] });
@@ -45,12 +50,13 @@ async function submit(t, settings, { failSave = false, hookStatus = 200, botStat
   });
 
   const response = await intake(new Request("https://site.test/api/coaching-intake", {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...application, preferredCoachId: preference, preferredCoachName: "Spoof" }),
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ ...application, ...fields, preferredCoachId: preference, preferredCoachName: "Spoof" }),
   }));
   const result = await response.json();
-  if (conflict) {
-    assert.equal(response.status, 409);
-    assert.equal(result.code, "coach_unavailable");
+  if (conflict || invalid) {
+    assert.equal(response.status, conflict ? 409 : 400);
+    if (conflict) assert.equal(result.code, "coach_unavailable");
     assert.equal(blobs.size + calls.length, 0);
     return;
   }
@@ -63,7 +69,9 @@ async function submit(t, settings, { failSave = false, hookStatus = 200, botStat
     assert.equal(JSON.parse(blobs.get(key)).goals, application.goals);
     const lead = JSON.parse(blobs.get(key));
     assert.equal(lead.preferredCoachId, preference);
-    assert.equal(lead.preferredCoachName, preference ? "psev" : undefined);
+    assert.equal(lead.preferredCoachName, coaches.find(c => c.id === preference)?.name);
+    assert.equal(lead.service, fields.service ?? application.service);
+    assert.equal(lead.coachingFocus, fields.coachingFocus);
     assert.equal(lead.assignedCoachId, "");
     for (const call of calls) {
       assert.ok(call.saved.includes(key), "The lead must be saved before contacting Discord");
@@ -71,9 +79,15 @@ async function submit(t, settings, { failSave = false, hookStatus = 200, botStat
       assert.equal(call.auth, call.url === channel ? "Bot fixture-bot" : null);
       const payload = JSON.parse(call.body);
       assert.equal(payload.embeds[0].fields.find(f => f.name === "Preferred coach")?.value, lead.preferredCoachName);
+      assert.equal(payload.embeds[0].fields.find(f => f.name === "Coaching focus")?.value,
+        fields.coachingFocus === "Both" ? "Mechanics and gamesense" : fields.coachingFocus);
       assert.deepEqual(payload.allowed_mentions, { parse: [] });
       assert.ok(payload.embeds[0].title.includes(application.name));
       assert.equal(new URL(payload.embeds[0].url).searchParams.get("lead"), result.leadId);
+    }
+    if (fields.coachingFocus) {
+      const updated = await updateCoachingLead(lead.id, { status: "Contacted" });
+      assert.equal(updated.coachingFocus, fields.coachingFocus);
     }
   }
   return { delivered: result.delivered, destinations: calls.map(call => call.url) };
@@ -81,6 +95,46 @@ async function submit(t, settings, { failSave = false, hookStatus = 200, botStat
 
 test("an open coach preference reaches HQ and Discord with the published name", async t => {
   await submit(t, bot, { preference: "psev", entries: [{ game: "Overwatch", coach: "psev", status: "open" }] });
+});
+
+for (const [game, coachingFocus] of [
+  ["Overwatch", "Mechanics"], ["Overwatch", "Gamesense"], ["Overwatch", "Both"], ["Valorant", "Mechanics"],
+]) {
+  test(`psev's ${game} ${coachingFocus} selection reaches HQ and Discord separately from the service`, async t => {
+    await submit(t, bot, {
+      fields: { game, coachingFocus }, preference: "psev", entries: [{ game, coach: "psev", status: "open" }],
+    });
+  });
+}
+
+test("Overwatch duo applications accept a combined focus", async t => {
+  await submit(t, bot, { fields: { service: "Coaching duo", coachingFocus: "Both" } });
+});
+
+for (const fields of [
+  { game: "Deadlock", coachingFocus: "Gamesense" },
+  { game: "Deadlock", coachingFocus: "Both" },
+  { game: "Valorant", service: "Coaching duo", coachingFocus: "Mechanics" },
+  { service: "Coaching duo", coachingFocus: "Gamesense" },
+  { coachingFocus: "Other" },
+  { coachingFocus: ["Mechanics"] },
+]) {
+  test(`reject unsupported request before saving or alerting Discord: ${JSON.stringify(fields)}`, async t => {
+    await submit(t, bot, {
+      fields, invalid: true, preference: "psev", entries: [{ game: fields.game || "Overwatch", coach: "psev", status: "open" }],
+    });
+  });
+}
+
+test("gamesense inquiries outside Overwatch require another open coach", async t => {
+  await submit(t, bot, { fields: { game: "Other", coachingFocus: "Gamesense" }, invalid: true });
+});
+
+test("an explicit inquiry about gamesense can reach a different open coach", async t => {
+  await submit(t, bot, {
+    fields: { game: "Deadlock", coachingFocus: "Gamesense" }, preference: "effort",
+    entries: [{ game: "Deadlock", coach: "effort", status: "open" }],
+  });
 });
 
 for (const [game, status] of [["Deadlock", "open"], ["Overwatch", "waitlist"]]) {

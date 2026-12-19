@@ -820,6 +820,21 @@ public roster pages — you'd just go back to editing `data/players.json` by han
 `netlify.toml` is already configured with `publish = "."` so Netlify won't need
 any extra build settings.
 
+### Coaching application links
+
+The application keeps the coaching focus separate from the session format.
+The focus appears in Coach HQ leads and Discord alerts. Use these links for
+individual coaching with psev. The form preselects psev only when Coach HQ
+lists an opening for the selected game.
+
+- Mechanics for any game — `index.html?focus=mechanics&service=individual&coach=psev#coaching-intake`
+- Overwatch gamesense — `index.html?game=Overwatch&focus=gamesense&service=individual&coach=psev#coaching-intake`
+- Both in Overwatch — `index.html?game=Overwatch&focus=both&service=individual&coach=psev#coaching-intake`
+
+The existing `index.html?service=duo#coaching-intake` link selects both
+focuses and the Overwatch duo. The form and intake function share the
+gamesense eligibility rule in `apps/shared/coaching-focus.mjs`.
+
 ### Discord coaching applications
 
 The homepage form saves each application in **Coach HQ → Leads** before

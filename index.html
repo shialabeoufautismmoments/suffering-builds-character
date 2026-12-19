@@ -43,10 +43,14 @@
     <section class="mast" data-art="banner">
       <p class="overline">Competitive gaming coaching</p>
       <h1 data-page-heading>Hone your <em>skills.</em></h1>
-      <p class="intro" data-page-intro>Get personal feedback on your matches and a practice plan built around the fights you want to win.</p>
-      <div class="hero-actions">
-        <a class="hero-button" href="#coaching-intake">Apply for coaching <span aria-hidden="true">↗︎</span></a>
-        <a class="hero-button hero-button-secondary" href="how-it-works.html">How it works</a>
+      <p class="intro" data-page-intro>In Overwatch, train mechanics, gamesense, or both with psev. In every other game, psev coaches mechanics.</p>
+      <div class="hero-actions focus-actions">
+        <a class="hero-button" href="index.html?focus=mechanics#coaching-intake">
+          Mechanics coaching <small>All games, including Overwatch</small><span aria-hidden="true">↗︎</span>
+        </a>
+        <a class="hero-button" href="index.html?game=Overwatch&amp;focus=gamesense#coaching-intake">
+          Gamesense coaching <small>Overwatch only</small><span aria-hidden="true">↗︎</span>
+        </a>
       </div>
     </section>
 
@@ -59,25 +63,25 @@
         <a class="game-card" data-art="overwatch" href="overwatch-coaching.html">
           <span class="card-top">01 <span aria-hidden="true">↗︎</span></span>
           <h3>Overwatch</h3>
-          <p>Hero matchups, positioning and fight timing</p>
+          <p>Mechanics, gamesense or both</p>
           <span class="opening" data-availability="Overwatch">Ask about availability</span>
         </a>
         <a class="game-card" data-art="deadlock" href="deadlock-coaching.html">
           <span class="card-top">02 <span aria-hidden="true">↗︎</span></span>
           <h3>Deadlock</h3>
-          <p>Lane control, item choices and rotations</p>
+          <p>Coaching with Eff0rt or mechanics with psev</p>
           <span class="opening" data-availability="Deadlock">Ask about availability</span>
         </a>
         <a class="game-card" data-art="valorant" href="valorant-coaching.html">
           <span class="card-top">03 <span aria-hidden="true">↗︎</span></span>
           <h3>Valorant</h3>
-          <p>Crosshair placement, peeks and utility</p>
+          <p>Mechanics · Crosshair placement and burst control</p>
           <span class="opening" data-availability="Valorant">Ask about availability</span>
         </a>
         <a class="game-card" data-art="apex" href="apex-legends-coaching.html">
           <span class="card-top">04 <span aria-hidden="true">↗︎</span></span>
           <h3>Apex Legends</h3>
-          <p>Tracking, squad spacing and zone rotations</p>
+          <p>Mechanics · Tracking and recoil control</p>
           <span class="opening" data-availability="Apex Legends">Ask about availability</span>
         </a>
       </div>
@@ -98,7 +102,7 @@
         <div>
           <div class="coaching-intake-kicker">START HERE</div>
           <h2>Find your coaching fit</h2>
-          <p>Tell us where you are, what is holding you back, and how you want to improve. We save every application and usually reply on Discord <span data-response-time>within 2 business days</span>.</p>
+          <p>For Overwatch with psev, choose mechanics, gamesense, or both. For other games, psev offers mechanics coaching. We usually reply on Discord <span data-response-time>within 2 business days</span>.</p>
         </div>
         <div class="coaching-intake-step"><span id="coaching-step-number">1 / 2</span><small id="coaching-step-label">Player details</small></div>
       </div>
@@ -108,6 +112,69 @@
         <fieldset class="coaching-intake-panel" data-coaching-step="0">
           <legend>Player details</legend>
           <div class="coaching-intake-grid">
+            <div>
+              <label for="coaching-game"><span>Game</span></label>
+              <select id="coaching-game" name="game" aria-describedby="error-game application-opening" required>
+                <option value="">Select a game</option>
+                <option value="Overwatch">Overwatch</option>
+                <option value="Deadlock">Deadlock</option>
+                <option value="Valorant">Valorant</option>
+                <option value="Apex Legends">Apex Legends</option>
+                <option value="Aim training">Aim training</option>
+                <option value="Other">Other game</option>
+              </select>
+              <small id="application-opening" hidden></small>
+              <small class="field-error" id="error-game"></small>
+            </div>
+            <label>
+              <span>Coaching focus</span>
+              <select name="coachingFocus" id="coaching-focus" aria-describedby="error-coachingFocus" required>
+                <option value="">Choose a focus</option>
+                <option value="Mechanics">Mechanics</option>
+                <option value="Gamesense">Gamesense</option>
+                <option value="Both">Mechanics and gamesense</option>
+              </select>
+              <small class="field-error" id="error-coachingFocus"></small>
+            </label>
+            <label id="coaching-other-field" hidden>
+              <span>Game name</span>
+              <input id="coaching-other" type="text" name="otherGame" maxlength="80" pattern=".*\S.*" aria-describedby="error-otherGame" required disabled />
+              <small class="field-error" id="error-otherGame"></small>
+            </label>
+            <label id="coaching-coach-field" hidden>
+              <span>Preferred coach (optional)</span>
+              <select id="coaching-coach" name="preferredCoachId" disabled>
+                <option value="">Help me choose</option>
+              </select>
+            </label>
+            <label class="coaching-format">
+              <span>Coaching format</span>
+              <select name="service" id="coaching-intake-service" aria-describedby="error-service" required>
+                <option value="Not sure">Help me choose</option>
+                <option value="Individual coaching">Individual coaching</option>
+                <option value="Coaching duo">Overwatch duo (both skills)</option>
+                <option value="Monthly development plan">Monthly development plan</option>
+                <option value="Team coaching">Team coaching</option>
+              </select>
+              <small class="field-error" id="error-service"></small>
+            </label>
+            <div>
+              <label for="coaching-rank"><span>Current rank</span></label>
+              <input id="coaching-rank" type="text" name="rank" maxlength="80" placeholder="Rank or unranked" aria-describedby="error-rank" required />
+              <select id="coaching-rank-picker" name="rank" aria-describedby="error-rank" hidden disabled required>
+                <option value="">Select a rank</option>
+              </select>
+              <small class="field-error" id="error-rank"></small>
+            </div>
+            <div>
+              <label for="coaching-role"><span id="coaching-role-label">Role / heroes</span></label>
+              <input id="coaching-role" type="text" name="role" maxlength="120" placeholder="Role, character or N/A" aria-describedby="error-role" required />
+              <select id="coaching-hero-picker" name="role" aria-describedby="error-role" hidden disabled required>
+                <option value="">Select a hero</option>
+              </select>
+              <div id="coaching-hero-picks" aria-live="polite"></div>
+              <small class="field-error" id="error-role"></small>
+            </div>
             <label>
               <span>Name</span>
               <input id="coaching-name" type="text" name="name" maxlength="80" autocomplete="name" aria-describedby="error-name" required />
@@ -118,59 +185,12 @@
               <input id="coaching-discord" type="text" name="discord" maxlength="80" autocomplete="off" placeholder="username or @username" aria-describedby="error-discord" required />
               <small class="field-error" id="error-discord"></small>
             </label>
-            <label>
-              <span>Game</span>
-              <select id="coaching-game" name="game" aria-describedby="error-game" required>
-                <option value="">Select a game</option>
-                <option value="Overwatch">Overwatch</option>
-                <option value="Deadlock">Deadlock</option>
-                <option value="Valorant">Valorant</option>
-                <option value="Apex Legends">Apex Legends</option>
-                <option value="Aim training">Aim training</option>
-                <option value="Other">Other</option>
-              </select>
-              <small class="field-error" id="error-game"></small>
-              <small id="application-opening" hidden></small>
-            </label>
-            <div>
-              <label for="coaching-rank"><span>Current rank</span></label>
-              <input id="coaching-rank" type="text" name="rank" maxlength="80" placeholder="e.g. Masters 3" aria-describedby="error-rank" required />
-              <select id="coaching-rank-picker" name="rank" aria-describedby="error-rank" hidden disabled required>
-                <option value="">Select a rank</option>
-              </select>
-              <small class="field-error" id="error-rank"></small>
-            </div>
-            <div>
-              <label for="coaching-role"><span id="coaching-role-label">Role / heroes</span></label>
-              <input id="coaching-role" type="text" name="role" maxlength="120" placeholder="e.g. Hitscan — Soldier, Cassidy" aria-describedby="error-role" required />
-              <select id="coaching-hero-picker" name="role" aria-describedby="error-role" hidden disabled required>
-                <option value="">Select a hero</option>
-              </select>
-              <div id="coaching-hero-picks" aria-live="polite"></div>
-              <small class="field-error" id="error-role"></small>
-            </div>
-            <label>
-              <span>Preferred coaching</span>
-              <select name="service" id="coaching-intake-service" aria-describedby="error-service" required>
-                <option value="Not sure">Help me choose</option>
-                <option value="Individual coaching">Individual coaching</option>
-                <option value="Coaching duo">Coaching duo</option>
-                <option value="Monthly development plan">Monthly development plan</option>
-                <option value="Team coaching">Team coaching</option>
-              </select>
-              <small class="field-error" id="error-service"></small>
-            </label>
-            <label class="coaching-intake-wide" id="coaching-coach-field" hidden>
-              <span>Preferred coach (optional)</span>
-              <select id="coaching-coach" name="preferredCoachId" disabled>
-                <option value="">Help me choose</option>
-              </select>
-            </label>
           </div>
           <div class="coaching-intake-submit coaching-intake-submit-end"><button class="hero-button" id="coaching-intake-next" type="button">Continue</button></div>
         </fieldset>
         <fieldset class="coaching-intake-panel" data-coaching-step="1">
           <legend>Goals and availability</legend>
+          <p id="coaching-summary"></p>
           <div class="coaching-intake-grid">
             <label class="coaching-intake-wide">
               <span>Availability and time zone</span>
@@ -231,7 +251,7 @@
   <script src="apps/shared/deadlock-catalog.js"></script>
   <script src="apps/shared/valorant-catalog.js"></script>
   <script src="apps/shared/apex-catalog.js"></script>
-  <script src="js/home.js"></script>
+  <script type="module" src="js/home.js"></script>
   <script>document.getElementById("year").textContent = new Date().getFullYear();</script>
 </body>
 </html>

@@ -1,3 +1,4 @@
+import { COACHING_FOCUSES, canRequestGamesense } from "../../apps/shared/coaching-focus.mjs";
 import { createCoachingLead } from "../lib/coaching-leads.mjs";
 import { readOpenings } from "../lib/coaching-openings.mjs";
 import { recordSiteEvent } from "../lib/site-analytics.mjs";
@@ -86,6 +87,7 @@ export default async (request) => {
     rank: oneLine(input.rank, 80),
     role: oneLine(input.role, 120),
     service: oneLine(input.service, 80),
+    coachingFocus: input.coachingFocus,
     availability: oneLine(input.availability, 200),
     vodUrl: optionalHttpUrl(input.vodUrl),
     goals: clean(input.goals, 1800),
@@ -109,6 +111,18 @@ export default async (request) => {
   }
   if (input.consent !== true) {
     return json({ error: "Agree to the privacy, terms, and cancellation policies before sending." }, 400);
+  }
+
+  // Applications from older versions of the form may omit the focus.
+  const { game, service, coachingFocus } = application;
+  if (coachingFocus !== undefined && !COACHING_FOCUSES.includes(coachingFocus)) {
+    return json({ error: "Choose mechanics, gamesense or both." }, 400);
+  }
+  if (service === "Coaching duo" && (game !== "Overwatch" || (coachingFocus && coachingFocus !== "Both"))) {
+    return json({ error: "Duo coaching covers both mechanics and gamesense in Overwatch." }, 400);
+  }
+  if (coachingFocus && coachingFocus !== "Mechanics" && !canRequestGamesense(game, input.preferredCoachId)) {
+    return json({ error: "psev offers gamesense coaching only for Overwatch. Choose mechanics or ask another available coach." }, 400);
   }
 
   if (input.preferredCoachId) {
@@ -164,7 +178,8 @@ export default async (request) => {
     { name: "Game", value: application.game, inline: true },
     { name: "Rank", value: application.rank, inline: true },
     { name: application.game === "Apex Legends" ? "Legends" : application.game === "Valorant" ? "Agents" : "Role / heroes", value: application.role, inline: true },
-    { name: "Preferred coaching", value: application.service, inline: true },
+    ...(coachingFocus ? [{ name: "Coaching focus", value: coachingFocus === "Both" ? "Mechanics and gamesense" : coachingFocus, inline: true }] : []),
+    { name: "Coaching format", value: application.service, inline: true },
     ...(application.preferredCoachName ? [{ name: "Preferred coach", value: application.preferredCoachName, inline: true }] : []),
     { name: "Availability", value: application.availability, inline: false },
   ];

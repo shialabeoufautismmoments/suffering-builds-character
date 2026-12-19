@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { getStore } from "@netlify/blobs";
+import { COACHING_FOCUSES } from "../../apps/shared/coaching-focus.mjs";
 
 export const LEAD_STATUSES = ["New", "Contacted", "Qualified", "Booked", "Closed", "Archived"];
 
@@ -50,6 +51,7 @@ export async function createCoachingLead(input = {}) {
   const record = {
     id,
     ...leadFields(input),
+    ...(COACHING_FOCUSES.includes(input.coachingFocus) ? { coachingFocus: input.coachingFocus } : {}),
     ...(input.preferredCoachId ? {
       preferredCoachId: oneLine(input.preferredCoachId, 80),
       preferredCoachName: oneLine(input.preferredCoachName, 80),

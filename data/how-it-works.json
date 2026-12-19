@@ -2,25 +2,30 @@
   "steps": [
     {
       "enabled": true,
-      "title": "Initial Review + Diagnosis",
-      "description": "Once a team selects the players they want coached, they submit vods of custom KovaaK's scenarios and in game gameplay. The coaches at HONE take the time to review and diagnose problems."
+      "title": "Choose your coaching focus",
+      "description": "psev coaches mechanics like aim and movement in any game. In Overwatch, you can also choose gamesense to work on positioning, cooldowns and fight timing. Pick either or both."
     },
     {
       "enabled": true,
-      "title": "Get Matched With Coaches",
-      "description": "2 coaches will be selected for the players who will work with them through the month or however long you've booked for. One for macro (gamesense), one for micro (mechanics)."
+      "title": "Apply for coaching",
+      "description": "Tell us your game, goals and availability. A replay is optional when you apply. We’ll follow up on Discord to confirm your coach and format. For the Overwatch duo, psev and Ash coach you together."
     },
     {
       "enabled": true,
-      "title": "2 Vod Reviews a Week (1 Month+)",
-      "description": "Each player gets 2 vod reviews a week with the assigned coach to ensure that practice is going smoothly and adjustments can be made swiftly."
+      "title": "Team plans start with a review",
+      "description": "Teams select the players they want coached. Those players submit match recordings and custom KovaaK’s scenarios for review. We match each player with two coaches based on the game and the skills they want to develop."
     },
     {
       "enabled": true,
-      "title": "Maintenance (1 Month+)",
-      "description": "1 vod every 2 weeks to ensure that players are still improving and practising correctly."
+      "title": "Weekly reviews for team plans of one month or more",
+      "description": "Each player gets two VOD reviews a week with their assigned coach to check progress and adjust practice."
+    },
+    {
+      "enabled": true,
+      "title": "Maintenance for team plans of one month or more",
+      "description": "During maintenance, each player gets a VOD review every two weeks to check progress."
     }
   ],
-  "closingLabel": "",
-  "closingUrl": ""
+  "closingLabel": "Choose your coaching focus",
+  "closingUrl": "coaching.html#coaching-focuses"
 }

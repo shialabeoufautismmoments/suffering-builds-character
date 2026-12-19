@@ -1,26 +1,26 @@
 {
   "heading": "Apex Legends coaching",
-  "intro": "Keep your aim steady through strafes, take fights your squad can support and plan a safer route into the next ring.",
+  "intro": "In Apex Legends, psev coaches mechanics only. Practice tracking through strafes, controlling recoil and landing close-range shots.",
   "reviewTitle": "What we’ll review",
   "topics": [
     {
       "title": "Tracking",
-      "description": "Review how your crosshair responds when an enemy changes direction. Separate corrections caused by your own movement from the ones caused by theirs."
+      "description": "Watch your crosshair when an enemy changes direction. Check how quickly you follow their strafe and whether you swing past them."
     },
     {
-      "title": "Squad spacing",
-      "description": "Check the lines of sight between teammates when you take damage. Identify the last position where your squad could cover your retreat."
+      "title": "Recoil control",
+      "description": "Compare the first and last shots of a spray. Find where your aim starts drifting and practice correcting it with the same weapon."
     },
     {
-      "title": "Rotations",
-      "description": "Compare routes into zone. Account for cover, high ground and the time another squad would need to join your fight."
+      "title": "Hip fire",
+      "description": "Replay a close-range duel. Check how your own strafes move the center of your crosshair off the target as you fire."
     }
   ],
   "availabilityTitle": "Coach availability",
   "followUp": "Share your time zone and preferred hours in the application. We’ll follow up on Discord {responseTime}.",
   "bringTitle": "What to bring",
-  "bring": "Your Legends, current rank and a fight where your squad lost the advantage. Include your input device if you want aim feedback.",
+  "bring": "Your Legends, current rank, input device and a weapon you find hard to control. A clip of a missed spray is helpful.",
   "practiceTitle": "Try this in your next review",
-  "practice": "Pause before committing to your next push. Identify the closest cover, the teammate who can trade for you and one route out if another squad arrives.",
+  "practice": "Replay a close-range fight at half speed. Each time you lose the target, check who changed direction first. See whether your own strafe or theirs threw off your aim.",
   "resultsTitle": "Player results"
 }

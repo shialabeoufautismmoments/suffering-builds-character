@@ -125,6 +125,8 @@ async function renderPlayer() {
       <div>
         <h4>Bio</h4>
         <p class="bio">${player.bio}</p>
+        ${player.id === "psev" && !isPageDisabled(site, "coaching")
+          ? '<a class="hero-button" href="coaching.html#coaching-focuses">Choose your coaching focus →</a>' : ""}
 
         ${videosHtml(player.youtubeVideos)}
       </div>

@@ -2,6 +2,12 @@
 const CoachingPages = (() => {
   let openings;
   let loading = false;
+  let requestedCoach = new URLSearchParams(location.search).get('coach');
+
+  function coachLabel(coach, game) {
+    if (coach.id !== 'psev') return coach.name;
+    return coach.name + (game === 'Overwatch' ? ' · Either focus or both' : ' · Mechanics only');
+  }
 
   function updateCoachPicker(game) {
     const picker = document.getElementById('coaching-coach');
@@ -10,13 +16,21 @@ const CoachingPages = (() => {
       entry.game === game && entry.coach === c.id && entry.status === 'open')) || [];
     const selected = picker.dataset.game === game ? picker.value : '';
     picker.dataset.game = game;
-    if (picker.options.length !== choices.length + 1 || choices.some(({ id, name }, i) =>
-      picker.options[i + 1].value !== id || picker.options[i + 1].text !== name)) {
-      picker.replaceChildren(new Option('Help me choose', ''), ...choices.map(c => new Option(c.name, c.id)));
+    if (picker.options.length !== choices.length + 1 || choices.some((coach, i) =>
+      picker.options[i + 1].value !== coach.id || picker.options[i + 1].text !== coachLabel(coach, game))) {
+      picker.replaceChildren(new Option('Help me choose', ''), ...choices.map(c => new Option(coachLabel(c, game), c.id)));
     }
     picker.disabled = !choices.length;
     document.getElementById('coaching-coach-field').hidden = picker.disabled;
     picker.value = choices.some(c => c.id === selected) ? selected : '';
+    // Only preselect a linked coach once, and only from published openings.
+    if (game && openings && requestedCoach) {
+      if (!selected && choices.some(c => c.id === requestedCoach)) {
+        picker.value = requestedCoach;
+        picker.dispatchEvent(new Event('change'));
+      }
+      requestedCoach = null;
+    }
     if (selected && !picker.value) picker.form.dispatchEvent(new Event('coach-unavailable'));
   }
 
@@ -43,11 +57,16 @@ const CoachingPages = (() => {
           const coach = openings.coaches.find(c => c.id === entry.coach);
           if (!coach) continue;
           const li = document.createElement('li');
-          li.textContent = coach.name + ' · ' + labels[entry.status];
+          li.textContent = coachLabel(coach, entry.game) + ' · ' + labels[entry.status];
           roster.append(li);
         }
         element.textContent = labels[state];
-        document.getElementById('game-apply').textContent = state === 'waitlist' ? 'Apply for the waitlist' : 'Apply for coaching';
+        for (const button of document.querySelectorAll('[data-apply]')) {
+          const focus = new URL(button.href).searchParams.get('focus');
+          button.dataset.defaultLabel ||= button.textContent;
+          button.textContent = state === 'waitlist'
+            ? (focus ? `Join the waitlist for ${focus}` : 'Join the waitlist') : button.dataset.defaultLabel;
+        }
       }
     }
   }
@@ -71,9 +90,9 @@ const CoachingPages = (() => {
 
   function setupLinks() {
     const source = new URLSearchParams(location.search);
-    for (const link of document.querySelectorAll('.game-card, [data-apply], [data-games]')) {
+    for (const link of document.querySelectorAll('.game-card, .focus-actions a, [data-apply], [data-games]')) {
       const dest = new URL(link.href);
-      for (const key of ['ref', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'service']) {
+      for (const key of ['ref', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term']) {
         if (source.has(key)) dest.searchParams.set(key, source.get(key));
       }
       if (link.hasAttribute('data-apply')) dest.searchParams.set('from', location.pathname);
@@ -174,7 +193,6 @@ const CoachingPages = (() => {
       event.currentTarget.classList.remove('open');
       document.getElementById('nav-toggle').setAttribute('aria-expanded', 'false');
     });
-    document.getElementById('coaching-game')?.addEventListener('change', updateStatus);
     updateStatus();
     refresh();
     setInterval(refresh, 60000);

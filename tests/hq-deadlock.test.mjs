@@ -56,6 +56,24 @@ for (const [game, rank, heroes] of [
   });
 }
 
+test('HQ shows the requested focus on leads and carries it into client notes', async () => {
+  const { hq, context } = harness();
+  const { DB, UI, Waitlist } = hq;
+  const lead = { id: 'applicant', game: 'Overwatch', coachingFocus: 'Both', goals: 'Review duels' };
+  Waitlist.items = [lead];
+  assert.match(Waitlist.card(lead), /Coaching focus: Mechanics and gamesense/);
+  assert.doesNotMatch(Waitlist.card({ id: 'legacy' }), /Coaching focus/);
+  Waitlist.edit(lead.id);
+  assert.match(hq.modal, /Coaching focus: Mechanics and gamesense/);
+  context.App = { nav() {} };
+  Waitlist.quickUpdate = async () => {};
+  let conversion;
+  UI.confirm = (_, accept) => { conversion = accept(); };
+  Waitlist.convert(lead.id);
+  await conversion;
+  assert.equal(DB.clients.at(-1).notes, 'Coaching focus: Mechanics and gamesense\nReview duels');
+});
+
 test('Overwatch application ranks follow HQ progress order', () => {
   const { hq: { Progress }, ow } = harness();
   const { heroes, tiers, divisions, unranked } = OVERWATCH_CATALOG;

@@ -3,16 +3,16 @@
     {
       "enabled": true,
       "playerId": "psev",
-      "description": "Bookable with EOO",
-      "pricing": "60 USD / hr (psev + EOO)",
-      "calLink": "https://sufferingbuildscharacter.com/index.html?service=duo#coaching-intake"
+      "description": "Mechanics for all games. In Overwatch, choose mechanics, gamesense or both. Duo coaching is available with Ash for Overwatch.",
+      "pricing": "Overwatch duo with Ash · $25 USD/Session (2 Session Minimum)",
+      "calLink": "coaching.html#coaching-focuses"
     },
     {
       "enabled": true,
       "playerId": "ash",
-      "description": "Bookable with psev",
+      "description": "Bookable with psev for Overwatch duo coaching.",
       "pricing": "25 USD/Session (Minimum 2 Sessions) (psev + Ash)",
-      "calLink": "https://sufferingbuildscharacter.com/index.html?service=duo#coaching-intake"
+      "calLink": "index.html?game=Overwatch&focus=both&service=duo#coaching-intake"
     }
   ],
   "packagesIntro": "",
