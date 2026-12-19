@@ -13,7 +13,7 @@
       "format": "Individual coaching",
       "id": "owtank",
       "features": "",
-      "ctaUrl": "index.html?focus=owtank&service=individual#coaching-intake"
+      "ctaUrl": "index.html?game=Overwatch&focus=gamesense&service=individual&coach=santana#coaching-intake"
     },
     {
       "enabled": true,
@@ -83,7 +83,7 @@
     },
     {
       "question": "What happens after I apply?",
-      "answer": "Your application is saved for the coaching team to review. We usually contact you on Discord within 2 business days to confirm fit, availability, and the next step.",
+      "answer": "If you choose a coach who takes online bookings, their calendar opens so you can pick a time right away. Otherwise, the coaching team reviews your application and usually contacts you on Discord within 2 business days to confirm fit, availability, and the next step.",
       "enabled": true
     },
     {

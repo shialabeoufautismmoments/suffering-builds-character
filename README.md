@@ -521,7 +521,7 @@ optional.
 {
   "tagline": "Get your whole roster coached together.",
   "contactLabel": "Contact us for a custom quote",
-  "contactUrl": "mailto:hello@sufferingbuildscharacter.com",
+  "contactUrl": "https://discord.gg/your-invite",
   "packages": [
     {
       "name": "Starter",
@@ -894,7 +894,7 @@ VOD links, and rate-limits each IP/domain to five submissions per minute.
 ### Discord coaching bot
 
 The Discord bot is implemented as signed HTTP interactions at
-`https://sufferingbuildscharacter.com/api/discord`, so it runs in the existing
+`https://sbchone.com/api/discord`, so it runs in the existing
 Suffering Builds Character Netlify site without a second website, hosting
 project, database, always-on bot server, or privileged Discord gateway intents.
 Its commands read and update the same Netlify Blobs workspace used by Coach HQ
@@ -1034,7 +1034,7 @@ are accepted as command inputs but are never echoed by the bot's response.
    in the Discord Developer Portal to:
 
    ```text
-   https://sufferingbuildscharacter.com/api/discord
+   https://sbchone.com/api/discord
    ```
 
    Discord will send a signed PING and accept the URL after the deployed

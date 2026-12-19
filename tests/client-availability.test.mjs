@@ -83,6 +83,18 @@ async function availabilityFixture(t) {
     await rm(directory, { recursive: true, force: true });
   });
   setEnvironmentContext({ apiURL, siteID: "fixture-site", token: "fixture-token" });
+  // The local blob server leaves the ETag off reads. Netlify sends it, and safe writes depend on it.
+  const etags = new Map();
+  const localFetch = globalThis.fetch;
+  t.mock.method(globalThis, "fetch", async (input, init) => {
+    const response = await localFetch(input, init);
+    const key = String(input).split("?")[0];
+    if (response.headers.get("etag")) etags.set(key, response.headers.get("etag"));
+    if ((init?.method || "get").toLowerCase() !== "get" || !response.ok || !etags.has(key)) return response;
+    const headers = new Headers(response.headers);
+    headers.set("etag", etags.get(key));
+    return new Response(response.body, { status: response.status, headers });
+  });
   const workspace = { clients: [
     { id: "one", name: "Player One", clientCode: "SBC-ONE" },
     { id: "two", name: "Player Two", clientCode: "SBC-TWO" },

@@ -22,7 +22,7 @@ Referrals.ensureCodes = function () {
   return changed;
 };
 Referrals.findClient = code => (DB.clients || []).find(client => Referrals.normalize(client.referralCode) === Referrals.normalize(code)) || null;
-Referrals.siteOrigin = () => /^https?:/.test(location.origin) ? location.origin : 'https://sufferingbuildscharacter.com';
+Referrals.siteOrigin = () => /^https?:/.test(location.origin) ? location.origin : 'https://sbchone.com';
 Referrals.link = client => `${Referrals.siteOrigin()}/?ref=${encodeURIComponent(client.referralCode)}#coaching-intake`;
 Referrals.rewardLabel = () => (DB.settings || {}).referralRewardLabel || '1 bonus coaching session';
 

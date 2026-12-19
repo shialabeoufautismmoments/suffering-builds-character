@@ -58,7 +58,7 @@ async function submit(t, settings, {
   });
 
   const selected = fields.service === "Coaching duo" ? "duo:psev+ash"
-    : fields.coachingFocus === "Mechanics" ? "guide:mechanics"
+    : fields.coachingFocus === "Mechanics" && guide.services.some(item => item.id === "mechanics" && item.enabled !== false) ? "guide:mechanics"
     : fields.game === "Deadlock" && fields.coachingFocus === "Gamesense" ? "guide:dlgamesense"
     : "quote:Individual coaching";
   const prices = Object.fromEntries(guide.services.map(item => ["guide:" + item.id, item.price]));

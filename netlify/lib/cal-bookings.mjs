@@ -199,8 +199,7 @@ async function updateSchedule(results) {
       revision: Number(workspace.cloud?.revision || 0) + 1,
       updatedAt: new Date().toISOString(),
     };
-    // setJSON drops the condition in @netlify/blobs 10.7.9, which would let this overwrite a coach's edits.
-    const write = await store.set(WORKSPACE_KEY, JSON.stringify(workspace), { onlyIfMatch: current.etag });
+    const write = await store.setJSON(WORKSPACE_KEY, workspace, { onlyIfMatch: current.etag });
     if (write.modified) return changed;
   }
   throw new Error("The workspace kept changing. Bookings will sync on the next run.");

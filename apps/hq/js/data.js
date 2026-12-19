@@ -138,7 +138,7 @@ Data.settings = function () {
 
     <div class="divider"></div>
     <h3 style="font-size:.92rem">Cloud backup &amp; multi-device sync</h3>
-    <p class="muted" style="font-size:.78rem;margin:.35rem 0 .6rem">All coaches share one password-protected workspace through sufferingbuildscharacter.com. Changes save locally first, upload automatically, and are checked for team updates every 30 seconds.</p>
+    <p class="muted" style="font-size:.78rem;margin:.35rem 0 .6rem">All coaches share one password-protected workspace through sbchone.com. Changes save locally first, upload automatically, and are checked for team updates every 30 seconds.</p>
     <div id="cloud-sync-settings">${typeof Sync !== 'undefined' ? Sync.settingsHtml({ state: 'unconfigured' }) : '<span class="muted">Loading sync status...</span>'}</div>
 
     <div class="divider"></div>

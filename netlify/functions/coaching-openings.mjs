@@ -17,8 +17,7 @@ export default async function openings(request) {
       return json({ error: "Check the selected games, coaches and availability." }, 400);
     }
     const condition = body.version ? { onlyIfMatch: body.version } : { onlyIfNew: true };
-    // In @netlify/blobs 10.7.9, set forwards the conditional headers while setJSON drops them.
-    const result = await openingStore().set(key, JSON.stringify({ entries }), condition);
+    const result = await openingStore().setJSON(key, { entries }, condition);
     if (!result.modified) return json({ error: "Another coach updated availability. Reopen the editor to refresh." }, 409);
     return json({ ok: true });
   } catch {

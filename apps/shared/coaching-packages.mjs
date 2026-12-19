@@ -34,12 +34,13 @@ export function matchingPackages(catalog, { service, game, coachingFocus, prefer
     (!item.game || item.game === game) &&
     (!item.focus || item.focus === coachingFocus?.toLowerCase()) &&
     (!item.coach || !preferredCoachId || item.coach === preferredCoachId));
-  if (choices.length || service === "Coaching duo") return choices;
+  // A package tied to one coach must not be the only choice for someone who hasn't picked that coach.
+  if (service === "Coaching duo" || choices.some(item => !item.coach || item.coach === preferredCoachId)) return choices;
   const name = {
     "Individual coaching": "Custom individual coaching",
     "Monthly development plan": "Monthly development plan",
     "Team coaching": "Custom team coaching",
     "Not sure": "Personalized recommendation",
   }[service];
-  return typeof name === "string" ? [{ id: "quote:" + service, name, price: "Price on request" }] : [];
+  return typeof name === "string" ? [...choices, { id: "quote:" + service, name, price: "Price on request" }] : choices;
 }

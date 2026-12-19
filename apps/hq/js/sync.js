@@ -1,5 +1,5 @@
 /* =============================================================================
-   SYNC -automatic shared workspace sync through sufferingbuildscharacter.com
+   SYNC -automatic shared workspace sync through sbchone.com
    ============================================================================= */
 const Sync = {
   dirty: false,
@@ -77,8 +77,9 @@ Sync.pull = async function ({ merge = false, quiet = false } = {}) {
   const remoteRevision = Number(result.data.cloud && result.data.cloud.revision || 0);
   const localRevision = Number(DB.cloud && DB.cloud.revision || 0);
   if (remoteRevision <= localRevision) return false;
-  await Sync.apply(merge ? Sync.merge(DB, result.data) : result.data);
-  Sync.dirty = merge;
+  const keepLocal = merge || Sync.dirty;
+  Sync.dirty = keepLocal;
+  await Sync.apply(keepLocal ? Sync.merge(DB, result.data) : result.data);
   if (!quiet) UI.toast('Loaded the latest team workspace.', 'good');
   return true;
 };
@@ -88,25 +89,28 @@ Sync.push = async function ({ quiet = false } = {}) {
   Sync.syncing = true;
   Sync.renderSettingsStatus();
   try {
-    let result = await window.api.coachWorkspacePut({
-      data: DB,
-      baseRevision: Number(DB.cloud && DB.cloud.revision || 0),
-    });
-    if (result.conflict && result.data) {
-      const merged = Sync.merge(DB, result.data);
-      await Sync.apply(merged);
+    let result;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      // saveDB sets this again if someone makes a change during the upload.
+      Sync.dirty = false;
       result = await window.api.coachWorkspacePut({
         data: DB,
-        baseRevision: Number(result.data.cloud && result.data.cloud.revision || 0),
+        baseRevision: Number(DB.cloud && DB.cloud.revision || 0),
       });
+      if (!result.conflict || !result.data) break;
+      await Sync.apply(Sync.merge(DB, result.data));
     }
-    if (!result.data) throw new Error(result.error || 'Could not resolve the sync conflict.');
-    await Sync.apply(result.data);
-    Sync.dirty = false;
+    if (result.conflict || !result.data) throw new Error(result.error || 'Could not resolve the sync conflict.');
+    if (Sync.dirty) {
+      // The local copy is newer than the one just saved. Keep it and upload again.
+      DB.cloud = result.data.cloud;
+      Sync.onLocalSave();
+    } else await Sync.apply(result.data);
     Sync.lastError = '';
     if (!quiet) UI.toast('Shared workspace is up to date.', 'good');
     return true;
   } catch (e) {
+    Sync.dirty = true;
     Sync.lastError = e.message || 'Sync is temporarily unavailable.';
     if (!quiet) UI.toast(`${Sync.lastError} Local data is safe.`, 'bad');
     return false;
@@ -157,7 +161,8 @@ Sync.bootstrap = async function () {
   }
   clearInterval(Sync._pollTimer);
   Sync._pollTimer = setInterval(async () => {
-    if (Sync.dirty || Sync.syncing) return;
+    if (Sync.syncing) return;
+    if (Sync.dirty) { await Sync.push({ quiet: true }); return; }
     try {
       if (await Sync.pull({ quiet: true })) UI.refresh();
     } catch (e) { Sync.lastError = e.message; }

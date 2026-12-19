@@ -53,6 +53,8 @@ let _saveTimer = null;
 function saveDB() {
   DB.cloud ||= { revision: 0, updatedAt: null };
   DB.cloud.localUpdatedAt = new Date().toISOString();
+  // Mark the edit now, so a sync already in progress cannot replace it.
+  if (typeof Sync !== 'undefined') Sync.dirty = true;
   const coachId = typeof Access !== 'undefined' ? Access.currentCoachId : null;
   if (coachId) {
     ['clients', 'playlists', 'vods', 'matches', 'sessions', 'feedback', 'teams', 'referrals', 'leads', 'benchmarks', 'scheduled', 'reminders', 'packageTemplates'].forEach(key => {
