@@ -38,17 +38,19 @@
       "id": "ash"
     },
     {
-      "bio": "HI",
+      "achievements": "https://liquipedia.net/overwatch/EFF0RT",
+      "bio": "Hello i am a former profe",
       "includeInAvailability": true,
       "joined": "2026-12-18",
       "accent": "#0069c2",
       "name": "Eff0rt",
       "rank": "Coach",
       "photo": "https://cdn.discordapp.com/avatars/258132911788785665/c6e719031aa205a597fd196bb4d8250d.png?size=4096",
-      "game": "Deadlock",
+      "game": "Deadlock, Overwatch",
       "role": "Coach",
       "country": "SE",
       "isStaff": true,
+      "youtubeVideos": "https://www.youtube.com/@EFF0RT_OW",
       "id": "effort"
     },
     {
