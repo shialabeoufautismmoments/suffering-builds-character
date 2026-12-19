@@ -1,4 +1,4 @@
-import { applicationLink } from "../apps/shared/coaching-packages.mjs";
+import { applicationLink, oneTimeCharge } from "../apps/shared/coaching-packages.mjs";
 
 function guideLines(value) {
   return String(value || "").split("\n").map(line => line.trim()).filter(Boolean);
@@ -39,7 +39,8 @@ async function renderCoachingGuide() {
       if (service.sourceType === "Manual") {
         const custom = service.ctaUrl && !service.ctaUrl.includes("#coaching-intake");
         return { ...service, format: service.format || service.applicationFormat || "Individual coaching",
-          ctaLabel: service.ctaLabel || "Apply", ctaUrl: custom ? service.ctaUrl : applicationLink(service, "guide:" + service.id) };
+          ctaLabel: service.ctaLabel ||
+            (oneTimeCharge({ service: service.applicationFormat || "Individual coaching", price: service.price }) ? "Book now" : "Send a request"), ctaUrl: custom ? service.ctaUrl : applicationLink(service, "guide:" + service.id) };
       }
       let source = null;
       if (service.sourceType === "Duo Coaching") source = (players.coachingDuos || []).find(item => item.enabled !== false && (!service.sourceName || item.name === service.sourceName));

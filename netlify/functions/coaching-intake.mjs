@@ -1,10 +1,13 @@
 import { COACHING_FOCUSES, canPreferCoach, coachSupportsFocus } from "../../apps/shared/coaching-focus.mjs";
 import { readCoachBookingUrl } from "../lib/cal-bookings.mjs";
+import { postToCoachingChannel } from "../lib/coaching-channel.mjs";
 import { createCoachingLead } from "../lib/coaching-leads.mjs";
 import { readOpenings } from "../lib/coaching-openings.mjs";
+import { env } from "../lib/env.mjs";
+import { canPayOnline, bookingPath } from "../lib/lead-payments.mjs";
 import { recordSiteEvent } from "../lib/site-analytics.mjs";
 
-import { coachingPackages, matchingPackages } from "../../apps/shared/coaching-packages.mjs";
+import { coachingPackages, matchingPackages, oneTimeCharge } from "../../apps/shared/coaching-packages.mjs";
 import guide from "../../data/coaching-guide.json" with { type: "json" };
 import individual from "../../data/testimonials.json" with { type: "json" };
 import team from "../../data/team-coaching.json" with { type: "json" };
@@ -21,50 +24,6 @@ const clean = (value, max) => String(value ?? "")
 
 const oneLine = (value, max) => clean(value, max).replace(/\s+/g, " ");
 
-const env = key => String(globalThis.Netlify?.env?.get?.(key) || process.env[key] || "").trim();
-
-function intakeWebhook(value) {
-  const match = /^https:\/\/(?:discord|discordapp)\.com\/api\/(?:v\d+\/)?webhooks\/(\d+)\/([\w-]+)\/?(?:\?wait=(?:true|false))?$/i.exec(value);
-  if (!match) return "";
-  return `https://discord.com/api/webhooks/${match[1]}/${match[2]}?wait=true`;
-}
-
-async function deliverIntake(payload, leadId) {
-  const webhook = intakeWebhook(env("DISCORD_INTAKE_WEBHOOK_URL"));
-  const token = env("DISCORD_BOT_TOKEN");
-  const channel = env("DISCORD_INTAKE_CHANNEL_ID");
-  const destinations = [];
-  if (webhook) destinations.push({ url: webhook, via: "webhook" });
-  if (token && /^\d{17,20}$/.test(channel)) {
-    destinations.push({ url: `https://discord.com/api/v10/channels/${channel}/messages`, via: "bot" });
-  }
-  if (!destinations.length) {
-    console.error(`Lead ${leadId} saved. Configure DISCORD_INTAKE_WEBHOOK_URL or DISCORD_BOT_TOKEN with DISCORD_INTAKE_CHANNEL_ID.`);
-  }
-
-  for (const { url, via } of destinations) {
-    const headers = { "Content-Type": "application/json" };
-    if (via === "bot") headers.Authorization = `Bot ${token}`;
-    try {
-      const response = await fetch(url, {
-        method: "POST",
-        headers,
-        body: JSON.stringify(via === "webhook" ? { ...payload, username: "HONE Coaching Intake" } : payload),
-        redirect: "error",
-        signal: AbortSignal.timeout(4000),
-      });
-      if (response.ok) return true;
-      console.error(`Discord intake ${via} returned HTTP ${response.status} for saved lead ${leadId}.`);
-    } catch {
-      // A lost response can mean Discord already posted it. Avoid a duplicate
-      // and keep credentials from the request URL out of the logs.
-      console.error(`Could not confirm Discord intake ${via} delivery for saved lead ${leadId}.`);
-      return false;
-    }
-  }
-  return false;
-}
-
 function optionalHttpUrl(value) {
   const candidate = oneLine(value, 500);
   if (!candidate) return "";
@@ -79,10 +38,10 @@ function optionalHttpUrl(value) {
 export default async (request) => {
   if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
   if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
-    return json({ error: "Send the application as JSON." }, 415);
+    return json({ error: "Send the booking as JSON." }, 415);
   }
   if (Number(request.headers.get("content-length") || 0) > 15_000) {
-    return json({ error: "Application is too large." }, 413);
+    return json({ error: "This booking is too large." }, 413);
   }
 
   const input = await request.json().catch(() => ({}));
@@ -110,7 +69,7 @@ export default async (request) => {
   };
   if (!application.landingPath.startsWith("/")) application.landingPath = "/";
 
-  const required = ["name", "discord", "game", "rank", "role", "service", "availability", "goals"];
+  const required = ["name", "discord", "game", "rank", "role", "service"];
   if (required.some(field => !application[field])) {
     return json({ error: "Complete every required field before sending." }, 400);
   }
@@ -123,6 +82,7 @@ export default async (request) => {
 
   // Applications from older versions of the form may omit the focus.
   const { game, service, coachingFocus } = application;
+  let priced = false;
   if (coachingFocus !== undefined && !COACHING_FOCUSES.includes(coachingFocus)) {
     return json({ error: "Choose mechanics, gamesense or both." }, 400);
   }
@@ -168,6 +128,10 @@ export default async (request) => {
     application.packageName = !application.preferredCoachId && matching.length
       ? item.name + " · " + matching.map(coach => coach.name).join(" / ") : item.name;
     application.packagePrice = item.price;
+    priced = Boolean(oneTimeCharge(item));
+  }
+  if (!application.goals && !priced) {
+    return json({ error: "Tell us what you want to improve so we can give you a price." }, 400);
   }
 
   let lead;
@@ -184,7 +148,7 @@ export default async (request) => {
     });
   } catch (error) {
     console.error("Could not save coaching application:", error);
-    return json({ error: "We could not safely save the application. Please try again shortly." }, 503);
+    return json({ error: "We could not safely save your booking. Please try again shortly." }, 503);
   }
 
   const attributionSource = application.referralCode
@@ -211,27 +175,31 @@ export default async (request) => {
     { name: "Coaching format", value: application.service, inline: true },
     ...(application.packageName ? [{ name: "Package", value: application.packageName + " · " + application.packagePrice, inline: false }] : []),
     ...(application.preferredCoachName ? [{ name: "Preferred coach", value: application.preferredCoachName, inline: true }] : []),
-    { name: "Availability", value: application.availability, inline: false },
   ];
+  if (application.availability) fields.push({ name: "Availability", value: application.availability, inline: false });
   if (application.vodUrl) fields.push({ name: "VOD / replay", value: application.vodUrl, inline: false });
   if (application.referralCode) fields.push({ name: "Referral", value: application.referralCode, inline: true });
   if (application.utmCampaign) fields.push({ name: "Campaign", value: application.utmCampaign, inline: true });
 
-  const delivered = await deliverIntake({
+  const payOnline = canPayOnline(lead);
+  if (payOnline) fields.push({ name: "Payment", value: "Not paid yet. You'll get another message once it is.", inline: false });
+
+  const delivered = await postToCoachingChannel({
     allowed_mentions: { parse: [] },
     embeds: [{
-      title: `New coaching application — ${application.name}`,
-      description: `**What they want to improve**\n${application.goals}`,
+      title: `${priced ? "New booking" : "New quote request"} — ${application.name}`,
+      ...(application.goals ? { description: `**What they want to improve**\n${application.goals}` } : {}),
       url: hqUrl,
       color: 0x8f00ff,
       fields: [...fields, { name: "Pipeline", value: `[Open saved lead in Coach HQ](${hqUrl})`, inline: false }],
       footer: { text: `Saved lead ${lead.id} • HONE Coaching` },
       timestamp: new Date().toISOString(),
     }],
-  }, lead.id);
+  }, `saved lead ${lead.id}`);
 
+  // Paid sessions reach the calendar from /api/book, after Stripe confirms the payment.
   let bookingUrl = "";
-  if (application.preferredCoachId) {
+  if (!payOnline && application.preferredCoachId) {
     try {
       bookingUrl = await readCoachBookingUrl({ id: application.preferredCoachId, name: application.preferredCoachName }, lead.id);
     } catch (error) {
@@ -240,6 +208,7 @@ export default async (request) => {
   }
   return json({
     ok: true, delivered, leadId: lead.id,
+    ...(payOnline ? { checkoutUrl: bookingPath(lead) } : {}),
     ...(bookingUrl ? { bookingUrl, bookingCoach: application.preferredCoachName } : {}),
   });
 };

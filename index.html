@@ -43,9 +43,9 @@
     <section class="mast" data-art="banner">
       <p class="overline">Competitive gaming coaching</p>
       <h1 data-page-heading>Hone your <em>skills.</em></h1>
-      <p class="intro" data-page-intro>Tell us what you play and where you get stuck. Our team will match you with a coach for your goals.</p>
+      <p class="intro" data-page-intro>One-on-one and team coaching for competitive players. Pick your session, book online and get to work with your coach.</p>
       <div class="hero-actions">
-        <a class="hero-button" href="#coaching-intake">Apply for coaching <span aria-hidden="true">↗︎</span></a>
+        <a class="hero-button" href="#coaching-intake">Book coaching <span aria-hidden="true">↗︎</span></a>
         <a class="hero-button hero-button-secondary" href="how-it-works.html">How it works</a>
       </div>
     </section>
@@ -91,17 +91,18 @@
     <section class="home-section coaching-intake-section" id="coaching-intake">
       <div class="coaching-intake-heading">
         <div>
-          <div class="coaching-intake-kicker">START HERE</div>
-          <h2>Find your coaching fit</h2>
-          <p>Apply for any game. Choose a focus, then request an available coach or let us match you. We usually reply on Discord <span data-response-time>within 2 business days</span>.</p>
+          <div class="coaching-intake-kicker">BOOK NOW</div>
+          <h2>Book your coaching</h2>
+          <p>Pick your session, pay online, then set a time with your coach. If a session has no listed price, send a request and we’ll reply on Discord <span data-response-time>within 2 business days</span>.</p>
         </div>
-        <div class="coaching-intake-step"><span id="coaching-step-number">1 / 2</span><small id="coaching-step-label">Player details</small></div>
+        <div class="coaching-intake-step"><span id="coaching-step-number">1 / 2</span><small id="coaching-step-label">Your session</small></div>
       </div>
+      <p class="coaching-booking-return" id="coaching-booking-return" tabindex="-1" role="status" hidden></p>
       <form class="coaching-intake-form" id="coaching-intake-form" novalidate>
         <div class="coaching-intake-progress" aria-hidden="true"><span id="coaching-intake-progress-bar"></span></div>
         <div class="coaching-referral-banner" id="coaching-referral-banner" hidden></div>
         <fieldset class="coaching-intake-panel" data-coaching-step="0">
-          <legend>Player details</legend>
+          <legend>Your session</legend>
           <div class="coaching-intake-grid">
             <div>
               <label for="coaching-game"><span>Game</span></label>
@@ -156,6 +157,23 @@
               <div id="package-price" aria-live="polite"></div>
               <small class="field-error" id="error-packageId"></small>
             </div>
+          </div>
+          <div class="coaching-intake-submit coaching-intake-submit-end"><button class="hero-button" id="coaching-intake-next" type="button">Continue</button></div>
+        </fieldset>
+        <fieldset class="coaching-intake-panel" data-coaching-step="1">
+          <legend>Your details</legend>
+          <p id="coaching-summary"></p>
+          <div class="coaching-intake-grid">
+            <label>
+              <span>Name</span>
+              <input id="coaching-name" type="text" name="name" maxlength="80" autocomplete="name" aria-describedby="error-name" required />
+              <small class="field-error" id="error-name"></small>
+            </label>
+            <label>
+              <span>Discord username</span>
+              <input id="coaching-discord" type="text" name="discord" maxlength="80" autocomplete="off" placeholder="username or @username" aria-describedby="error-discord" required />
+              <small class="field-error" id="error-discord"></small>
+            </label>
             <div>
               <label for="coaching-rank"><span>Current rank</span></label>
               <input id="coaching-rank" type="text" name="rank" maxlength="80" placeholder="Rank or unranked" aria-describedby="error-rank" required />
@@ -173,26 +191,14 @@
               <div id="coaching-hero-picks" aria-live="polite"></div>
               <small class="field-error" id="error-role"></small>
             </div>
-            <label>
-              <span>Name</span>
-              <input id="coaching-name" type="text" name="name" maxlength="80" autocomplete="name" aria-describedby="error-name" required />
-              <small class="field-error" id="error-name"></small>
-            </label>
-            <label>
-              <span>Discord username</span>
-              <input id="coaching-discord" type="text" name="discord" maxlength="80" autocomplete="off" placeholder="username or @username" aria-describedby="error-discord" required />
-              <small class="field-error" id="error-discord"></small>
-            </label>
-          </div>
-          <div class="coaching-intake-submit coaching-intake-submit-end"><button class="hero-button" id="coaching-intake-next" type="button">Continue</button></div>
-        </fieldset>
-        <fieldset class="coaching-intake-panel" data-coaching-step="1">
-          <legend>Goals and availability</legend>
-          <p id="coaching-summary"></p>
-          <div class="coaching-intake-grid">
             <label class="coaching-intake-wide">
-              <span>Availability and time zone</span>
-              <input id="coaching-availability" type="text" name="availability" maxlength="200" placeholder="e.g. Weeknights after 7 PM CST" aria-describedby="error-availability" required />
+              <span>What do you want to improve? <small id="coaching-goals-optional">optional</small></span>
+              <textarea id="coaching-goals" name="goals" maxlength="1800" rows="6" placeholder="Describe your biggest struggle, what you have already tried, and what success would look like." aria-describedby="error-goals"></textarea>
+              <small class="field-error" id="error-goals"></small>
+            </label>
+            <label class="coaching-intake-wide">
+              <span>Availability and time zone <small>optional</small></span>
+              <input id="coaching-availability" type="text" name="availability" maxlength="200" placeholder="e.g. Weeknights after 7 PM CST" aria-describedby="error-availability" />
               <small class="field-error" id="error-availability"></small>
             </label>
             <label class="coaching-intake-wide">
@@ -200,20 +206,16 @@
               <input id="coaching-vodUrl" type="url" name="vodUrl" maxlength="500" placeholder="https://..." aria-describedby="error-vodUrl" />
               <small class="field-error" id="error-vodUrl"></small>
             </label>
-            <label class="coaching-intake-wide">
-              <span>What do you want to improve?</span>
-              <textarea id="coaching-goals" name="goals" maxlength="1800" rows="6" placeholder="Describe your biggest struggle, what you have already tried, and what success would look like." aria-describedby="error-goals" required></textarea>
-              <small class="field-error" id="error-goals"></small>
-            </label>
             <label class="coaching-consent coaching-intake-wide">
               <input id="coaching-consent" type="checkbox" name="consent" aria-describedby="error-consent" required />
               <span>I agree to the <a href="privacy.html" target="_blank">Privacy Policy</a> and <a href="terms.html" target="_blank">Terms</a>, and I have read the <a href="refund-policy.html" target="_blank">Cancellation &amp; Refund Policy</a>.</span>
               <small class="field-error" id="error-consent"></small>
             </label>
           </div>
+          <p class="coaching-payment-note" id="coaching-payment-note" hidden></p>
           <div class="coaching-intake-submit">
             <button class="hero-button hero-button-secondary" id="coaching-intake-back" type="button">Back</button>
-            <button class="hero-button" id="coaching-intake-submit" type="submit">Send Application</button>
+            <button class="hero-button" id="coaching-intake-submit" type="submit">Send request</button>
           </div>
         </fieldset>
         <div class="coaching-intake-trap" aria-hidden="true">

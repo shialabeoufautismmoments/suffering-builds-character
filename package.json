@@ -9,6 +9,7 @@
     "discord:register": "node scripts/register-discord-commands.mjs"
   },
   "dependencies": {
-    "@netlify/blobs": "^10.7.13"
+    "@netlify/blobs": "^10.7.13",
+    "stripe": "^23.4.0"
   }
 }

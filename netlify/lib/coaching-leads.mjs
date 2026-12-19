@@ -3,6 +3,7 @@ import { getStore } from "@netlify/blobs";
 import { COACHING_FOCUSES } from "../../apps/shared/coaching-focus.mjs";
 
 export const LEAD_STATUSES = ["New", "Contacted", "Qualified", "Booked", "Closed", "Archived"];
+export const MONEY_RECEIVED = ["paid", "partly refunded", "refunded", "disputed"];
 
 const leadStore = () => getStore({ name: "coachsbc-coaching-leads", consistency: "strong" });
 const leadKey = id => `lead/${id}`;
@@ -81,7 +82,12 @@ export async function listCoachingLeads() {
   return leads.sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
 }
 
-export async function updateCoachingLead(id, patch = {}) {
+export async function readCoachingLead(id) {
+  const normalizedId = safeId(id);
+  return normalizedId ? leadStore().get(leadKey(normalizedId), { type: "json" }) : null;
+}
+
+async function changeLead(id, change) {
   const normalizedId = safeId(id);
   if (!normalizedId) return null;
   const store = leadStore();
@@ -89,15 +95,38 @@ export async function updateCoachingLead(id, patch = {}) {
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const current = await store.getWithMetadata(leadKey(normalizedId), { type: "json" });
     if (!current?.data) return null;
-    const requestedStatus = oneLine(patch.status, 30);
-    const updated = {
-      ...current.data,
-      ...leadFields({ ...current.data, ...patch }),
-      status: LEAD_STATUSES.includes(requestedStatus) ? requestedStatus : current.data.status,
-      updatedAt: new Date().toISOString(),
-    };
-    const result = await store.setJSON(leadKey(normalizedId), updated, { onlyIfMatch: current.etag });
-    if (result?.modified !== false) return updated;
+    const changes = change(current.data);
+    if (!changes) return { before: current.data, lead: current.data };
+    const lead = { ...current.data, ...changes, updatedAt: new Date().toISOString() };
+    const result = await store.setJSON(leadKey(normalizedId), lead, { onlyIfMatch: current.etag });
+    if (result?.modified === false) continue;
+    // Netlify Blobs reports a failed conditional write as modified, only without an ETag.
+    if (!result?.etag) {
+      const saved = await store.get(leadKey(normalizedId), { type: "json" });
+      if (saved?.updatedAt !== lead.updatedAt) throw new Error("The lead could not be saved. Please try again.");
+    }
+    return { before: current.data, lead };
   }
   throw new Error("This lead changed while it was being saved. Please try again.");
 }
+
+export async function updateCoachingLead(id, patch = {}) {
+  const requestedStatus = oneLine(patch.status, 30);
+  const result = await changeLead(id, current => ({
+    ...leadFields({ ...current, ...patch }),
+    status: LEAD_STATUSES.includes(requestedStatus) ? requestedStatus : current.status,
+  }));
+  return result && result.lead;
+}
+
+// Only Stripe's own records reach this function. Coach HQ edits cannot set a payment.
+export const recordLeadPayment = (id, payment) => changeLead(id, ({ payment: current }) => {
+  const sameSession = current?.sessionId === payment.sessionId;
+  if (MONEY_RECEIVED.includes(current?.status)) {
+    // A late event must not undo a payment or replace it with another checkout.
+    if (!sameSession || !MONEY_RECEIVED.includes(payment.status)) return null;
+  } else if (current && !sameSession && !MONEY_RECEIVED.includes(payment.status) && payment.createdAt <= current.createdAt) {
+    return null;
+  }
+  return { payment };
+});

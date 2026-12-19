@@ -17,7 +17,7 @@
     }
   ],
   "availabilityTitle": "Coach availability",
-  "followUp": "Share your time zone and preferred hours in the application. We’ll follow up on Discord {responseTime}.",
+  "followUp": "Book a session, then set a time with your coach. If you need something without a listed price, send a request and we’ll reply on Discord {responseTime}.",
   "bringTitle": "What to bring",
   "bring": "Your agents, current rank and a duel where your first shots missed. A recording from your point of view is helpful.",
   "practiceTitle": "Try this in your next review",

@@ -1,4 +1,4 @@
-import { applicationLink } from "../apps/shared/coaching-packages.mjs";
+import { applicationLink, oneTimeCharge } from "../apps/shared/coaching-packages.mjs";
 
 function initials(name) {
   return name
@@ -129,7 +129,7 @@ function renderCoachingDuos(section, grid, duos) {
     const { first, second } = duo;
     const packageName = duo.name || `${first.player.name} + ${second.player.name}`;
     const ctaUrl = duo.ctaUrl || "index.html?service=duo#coaching-intake";
-    const ctaLabel = duo.ctaLabel || "Apply for Duo Coaching";
+    const ctaLabel = duo.ctaLabel || "Book Duo Coaching";
     return `
     <article class="coaching-duo-card">
       <div class="coaching-duo-kicker">COACHING DUO</div>
@@ -159,7 +159,8 @@ function pricingFeaturesHtml(features) {
 
 function packageCardHtml(pkg, page) {
   const custom = pkg.ctaUrl || page.packagesContactUrl;
-  const ctaLabel = pkg.ctaLabel || (custom && page.packagesContactLabel) || "Apply";
+  const ctaLabel = pkg.ctaLabel || (custom && page.packagesContactLabel) ||
+    (oneTimeCharge({ service: pkg.applicationFormat || "Individual coaching", price: pkg.price }) ? "Book now" : "Send a request");
   const ctaUrl = custom || applicationLink(pkg, "individual:" + pkg.name);
   const featured = !!pkg.featured;
   return `

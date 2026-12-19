@@ -51,6 +51,17 @@ export function coachingPackages(guide, individual, team, roster) {
   return packages;
 }
 
+// Prices are free text from the owner panel. Only charge online when the text is an exact
+// one-time USD price, such as "$20 USD" or "$25 USD/Session (2 Session Minimum)".
+export function oneTimeCharge({ service, price }) {
+  if (!["Individual coaching", "Coaching duo"].includes(service)) return null;
+  const match = /^\$(\d{1,4})(?:\.(\d{2}))? USD(\/session(?: \((\d{1,2}) session minimum\))?)?$/i.exec((price || "").trim());
+  if (!match) return null;
+  const unitAmount = Number(match[1]) * 100 + Number(match[2] || 0);
+  const minimum = Number(match[4] || 1);
+  return unitAmount >= 100 && minimum >= 1 ? { unitAmount, minimum, perSession: Boolean(match[3]) } : null;
+}
+
 export function matchingPackages(catalog, { service, game, coachingFocus, preferredCoachId, availableCoachIds }) {
   const choices = [];
   for (const item of catalog) {

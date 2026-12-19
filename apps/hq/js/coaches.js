@@ -57,7 +57,7 @@ Coaches.bookingHtml = function (coach) {
   if (!Cal.isRemote()) return '';
   const form = (Coaches.publicCoaches || []).find(item => item.id === Coaches.publicId(coach));
   const link = !coach.calLink ? 'No Cal.com link yet.'
-    : `${coach.calLink.replace('https://', '')} · ${form ? `Applicants who pick ${form.name} go here` : 'Not on the request form'}`;
+    : `${coach.calLink.replace('https://', '')} · ${form ? `Players who book ${form.name} go here` : 'Not on the booking form'}`;
   return `<div class="coach-client-list"><span>Online booking</span>
     <p>${UI.escape(link)}<br>${UI.escape(Coaches.connectionText(coach.id))}</p></div>`;
 };

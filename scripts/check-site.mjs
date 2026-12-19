@@ -83,7 +83,7 @@ for (const file of htmlFiles) {
 
 const intake = await readFile(path.join(root, "netlify/functions/coaching-intake.mjs"), "utf8");
 const saveLead = intake.indexOf("await createCoachingLead(");
-assert(saveLead !== -1 && saveLead < intake.indexOf("await deliverIntake("), "The coaching application must be persisted before Discord delivery.");
+assert(saveLead !== -1 && saveLead < intake.indexOf("await postToCoachingChannel("), "The coaching application must be persisted before Discord delivery.");
 assert(intake.includes("input.consent !== true"), "Server-side coaching consent validation is missing.");
 
 const clientWorkspace = await readFile(path.join(root, "netlify/functions/client-workspace.mjs"), "utf8");
