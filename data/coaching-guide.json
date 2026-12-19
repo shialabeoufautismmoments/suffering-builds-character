@@ -26,7 +26,7 @@
       "format": "Individual coaching",
       "id": "dlgamesense",
       "features": "",
-      "ctaUrl": "index.html?focus=gamesense&service=individual#coaching-intake"
+      "ctaUrl": "index.html?game=Deadlock&focus=gamesense&service=individual&coach=effort#coaching-intake"
     },
     {
       "enabled": true,

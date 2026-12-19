@@ -3,6 +3,13 @@ import { createCoachingLead } from "../lib/coaching-leads.mjs";
 import { readOpenings } from "../lib/coaching-openings.mjs";
 import { recordSiteEvent } from "../lib/site-analytics.mjs";
 
+import { coachingPackages, matchingPackages } from "../../apps/shared/coaching-packages.mjs";
+import guide from "../../data/coaching-guide.json" with { type: "json" };
+import individual from "../../data/testimonials.json" with { type: "json" };
+import team from "../../data/team-coaching.json" with { type: "json" };
+import roster from "../../data/players.json" with { type: "json" };
+
+const catalog = coachingPackages(guide, individual, team, roster);
 const json = (body, status = 200) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
@@ -139,6 +146,16 @@ export default async (request) => {
     application.preferredCoachName = coach.name;
   }
 
+  if (coachingFocus || input.packageId || service === "Coaching duo") {
+    const item = matchingPackages(catalog, application).find(option => option.id === input.packageId);
+    if (!item || input.packagePrice !== item.price || (service === "Coaching duo" && input.preferredCoachId)) {
+      return json({ error: "Check your coaching package and price. Refresh the page if the options have changed." }, 400);
+    }
+    application.packageId = item.id;
+    application.packageName = item.name;
+    application.packagePrice = item.price;
+  }
+
   let lead;
   try {
     lead = await createCoachingLead({
@@ -178,6 +195,7 @@ export default async (request) => {
     { name: application.game === "Apex Legends" ? "Legends" : application.game === "Valorant" ? "Agents" : "Role / heroes", value: application.role, inline: true },
     ...(coachingFocus ? [{ name: "Coaching focus", value: coachingFocus === "Both" ? "Mechanics and gamesense" : coachingFocus, inline: true }] : []),
     { name: "Coaching format", value: application.service, inline: true },
+    ...(application.packageName ? [{ name: "Package", value: application.packageName + " · " + application.packagePrice, inline: false }] : []),
     ...(application.preferredCoachName ? [{ name: "Preferred coach", value: application.preferredCoachName, inline: true }] : []),
     { name: "Availability", value: application.availability, inline: false },
   ];

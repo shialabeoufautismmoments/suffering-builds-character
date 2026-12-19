@@ -52,6 +52,9 @@ export async function createCoachingLead(input = {}) {
     id,
     ...leadFields(input),
     ...(COACHING_FOCUSES.includes(input.coachingFocus) ? { coachingFocus: input.coachingFocus } : {}),
+    ...(input.packageId ? {
+      packageId: oneLine(input.packageId), packageName: oneLine(input.packageName), packagePrice: oneLine(input.packagePrice),
+    } : {}),
     ...(input.preferredCoachId ? {
       preferredCoachId: oneLine(input.preferredCoachId, 80),
       preferredCoachName: oneLine(input.preferredCoachName, 80),

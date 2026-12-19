@@ -1,3 +1,4 @@
+import { coachingPackages, matchingPackages } from "../apps/shared/coaching-packages.mjs";
 import { coachingPreset } from "../apps/shared/coaching-focus.mjs";
 
 function formatDate(iso) {
@@ -84,7 +85,13 @@ const overwatchCatalog = import("../apps/shared/overwatch-catalog.mjs")
     return null; // Keep the free-text fields available if the catalog fails to load.
   });
 
-function setupCoachingIntake(site, overwatch) {
+const catalogPromise = Promise.all(["coaching-guide", "testimonials", "team-coaching", "players"].map(async file => {
+  const response = await fetch("data/" + file + ".json", { cache: "no-store" });
+  if (!response.ok) throw new Error("Could not load packages");
+  return response.json();
+})).then(data => coachingPackages(...data)).catch(() => null);
+
+function setupCoachingIntake(site, overwatch, catalog) {
   const form = document.getElementById("coaching-intake-form");
   const status = document.getElementById("coaching-intake-status");
   const button = document.getElementById("coaching-intake-submit");
@@ -124,7 +131,7 @@ function setupCoachingIntake(site, overwatch) {
   document.querySelectorAll("[data-response-time]").forEach(element => { element.textContent = responseTime; });
   const labels = {
     name: "Your name", discord: "Your Discord username", game: "A game", rank: "Your current rank",
-    otherGame: "Your game name", coachingFocus: "A coaching focus",
+    packageId: "A coaching package", otherGame: "Your game name", coachingFocus: "A coaching focus",
     role: "Your role or heroes", service: "A coaching format", availability: "Your availability and time zone",
     vodUrl: "A complete VOD or replay URL", goals: "Your coaching goals", consent: "Your agreement to the policies",
   };
@@ -141,7 +148,8 @@ function setupCoachingIntake(site, overwatch) {
       document.getElementById("coaching-summary").textContent = [
         selectedGame(), focus.selectedOptions[0].text,
         service.value !== "Not sure" && service.value,
-        coach.value && coach.selectedOptions[0].text.split(" · ")[0]
+        coach.value && coach.selectedOptions[0].text.split(" · ")[0],
+        packagePicker.selectedOptions[0]?.text, packagePrice.textContent
       ].filter(Boolean).join(" · ");
     }
     if (moveFocus) {
@@ -192,11 +200,43 @@ function setupCoachingIntake(site, overwatch) {
   let active;
   const heroList = () => [...active.heroes.keys()].join(", ");
 
+  const packagePicker = form.elements.packageId;
+  const packagePrice = document.getElementById("package-price");
+  let choices = [];
+  function showPrice() {
+    const item = choices.find(option => option.id === packagePicker.value);
+    packagePrice.textContent = item?.price || "";
+    if (item) validateField(packagePicker);
+  }
+  function syncPackages() {
+    const isDuo = service.value === duo.value;
+    const ready = Boolean(service.value && game.value && focus.value);
+    document.getElementById("package-field").hidden = packagePicker.disabled = !ready;
+    document.getElementById("package-label").textContent = isDuo ? "Choose your coaching duo" : "Coaching package";
+    const previous = packagePicker.value;
+    choices = ready && catalog ? matchingPackages(catalog, {
+      service: service.value, game: game.value, coachingFocus: focus.value, preferredCoachId: coach.value,
+    }) : [];
+    packagePicker.replaceChildren(new Option(isDuo ? "Select a duo" : "Select a package", ""),
+      ...choices.map(item => new Option(item.name, item.id)));
+    packagePicker.value = choices.some(item => item.id === previous) ? previous : "";
+    packagePicker.removeAttribute("aria-invalid");
+    packagePicker.classList.remove("invalid");
+    document.getElementById("error-packageId").textContent = "";
+    showPrice();
+    if (ready && !choices.length) {
+      packagePrice.textContent = catalog ? "No duos available. Choose a different format." : "Packages could not load. Refresh the page to try again.";
+    }
+  }
+  packagePicker.addEventListener("change", showPrice);
+  coach.addEventListener("change", syncPackages);
+
   function syncFocus() {
     const overwatch = game.value === "Overwatch";
-    window.CoachingPages?.updateStatus();
     duo.hidden = duo.disabled = !overwatch;
-    if (service.value === duo.value && (!overwatch || focus.value !== "Both")) service.value = "Not sure";
+    if (service.value === duo.value && (!overwatch || focus.value !== "Both")) service.value = "";
+    window.CoachingPages?.updateStatus();
+    syncPackages();
     if (focus.value) validateField(focus);
   }
 
@@ -278,8 +318,8 @@ function setupCoachingIntake(site, overwatch) {
   service.addEventListener("change", () => {
     if (service.value === duo.value) {
       focus.value = "Both";
-      syncFocus();
     }
+    syncFocus();
   });
   hero.addEventListener("change", () => {
     if (hero.value) active.heroes.set(hero.value, hero.selectedOptions[0].label);
@@ -308,6 +348,7 @@ function setupCoachingIntake(site, overwatch) {
   showStep(0, false);
 
   form.addEventListener("coach-unavailable", () => {
+    syncPackages();
     showStep(0, false);
     status.className = "coaching-intake-status error";
     status.setAttribute("role", "alert");
@@ -342,6 +383,7 @@ function setupCoachingIntake(site, overwatch) {
       }
       if (!hero.disabled) formData.set("role", heroList());
       const payload = Object.fromEntries(formData.entries());
+      payload.packagePrice = packagePrice.textContent;
       payload.consent = formData.get("consent") === "on";
       Object.assign(payload, attribution);
       const response = await fetch("/api/coaching-intake", {
@@ -393,7 +435,7 @@ async function renderHome() {
 
   const linksEl = document.getElementById("home-links");
   if (linksEl) linksEl.innerHTML = quickLinksHtml(site);
-  setupCoachingIntake(site, await overwatchCatalog);
+  setupCoachingIntake(site, await overwatchCatalog, await catalogPromise);
   await renderHomeContent();
 
   // Player results expand after their data loads. Restore

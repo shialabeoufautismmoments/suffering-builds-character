@@ -5,6 +5,10 @@ import intake from "../netlify/functions/coaching-intake.mjs";
 import { updateCoachingLead } from "../netlify/lib/coaching-leads.mjs";
 import { coaches } from "../netlify/lib/coaching-openings.mjs";
 
+import guide from "../data/coaching-guide.json" with { type: "json" };
+import roster from "../data/players.json" with { type: "json" };
+import team from "../data/team-coaching.json" with { type: "json" };
+
 const bot = { DISCORD_BOT_TOKEN: "fixture-bot", DISCORD_INTAKE_CHANNEL_ID: "154000000000000001" };
 const channel = `https://discord.com/api/v10/channels/${bot.DISCORD_INTAKE_CHANNEL_ID}/messages`;
 const webhook = "https://discord.com/api/webhooks/154000000000000002/fixture-hook";
@@ -49,9 +53,16 @@ async function submit(t, settings, {
     return Response.json({ id: "154000000000000003" }, { status: String(url) === channel ? botStatus : hookStatus });
   });
 
+  const selected = fields.service === "Coaching duo" ? "duo:psev+ash"
+    : fields.coachingFocus === "Mechanics" ? "guide:mechanics"
+    : fields.game === "Deadlock" && fields.coachingFocus === "Gamesense" ? "guide:dlgamesense"
+    : "quote:Individual coaching";
+  const prices = Object.fromEntries(guide.services.map(item => ["guide:" + item.id, item.price]));
+  prices["duo:psev+ash"] = roster.coachingDuos.find(item => item.firstCoachId === "psev").price;
+  const pkg = fields.coachingFocus ? { packageId: selected, packagePrice: prices[selected] || "Price on request" } : {};
   const response = await intake(new Request("https://site.test/api/coaching-intake", {
     method: "POST", headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ ...application, ...fields, preferredCoachId: preference, preferredCoachName: "Spoof" }),
+    body: JSON.stringify({ ...application, ...pkg, ...fields, preferredCoachId: preference, preferredCoachName: "Spoof" }),
   }));
   const result = await response.json();
   if (conflict || invalid) {
@@ -73,6 +84,9 @@ async function submit(t, settings, {
     assert.equal(lead.service, fields.service ?? application.service);
     assert.equal(lead.coachingFocus, fields.coachingFocus);
     assert.equal(lead.assignedCoachId, "");
+    assert.equal(lead.packageId, fields.packageId ?? pkg.packageId);
+    assert.equal(lead.packagePrice, fields.packagePrice ?? pkg.packagePrice);
+    if (lead.service === "Coaching duo") assert.match(lead.packageName, /psev \+ Ash/);
     for (const call of calls) {
       assert.ok(call.saved.includes(key), "The lead must be saved before contacting Discord");
       assert.equal(call.method, "POST");
@@ -81,6 +95,7 @@ async function submit(t, settings, {
       assert.equal(payload.embeds[0].fields.find(f => f.name === "Preferred coach")?.value, lead.preferredCoachName);
       assert.equal(payload.embeds[0].fields.find(f => f.name === "Coaching focus")?.value,
         fields.coachingFocus === "Both" ? "Mechanics and gamesense" : fields.coachingFocus);
+      if (lead.packageName) assert.equal(payload.embeds[0].fields.find(f => f.name === "Package").value, lead.packageName + " · " + lead.packagePrice);
       assert.deepEqual(payload.allowed_mentions, { parse: [] });
       assert.ok(payload.embeds[0].title.includes(application.name));
       assert.equal(new URL(payload.embeds[0].url).searchParams.get("lead"), result.leadId);
@@ -107,6 +122,15 @@ for (const [game, coachingFocus] of [
   });
 }
 
+test("team application saves the published package price", async t => {
+  const item = team.packages.find(pkg => pkg.enabled !== false);
+  await submit(t, bot, { fields: { service: "Team coaching", coachingFocus: "Both", packageId: "team:" + item.name, packagePrice: item.price } });
+});
+
+test("a made-up duo cannot be requested", async t => {
+  await submit(t, bot, { fields: { service: "Coaching duo", coachingFocus: "Both", packageId: "duo:psev+effort" }, invalid: true });
+});
+
 test("Overwatch duo applications accept a combined focus", async t => {
   await submit(t, bot, { fields: { service: "Coaching duo", coachingFocus: "Both" } });
 });
@@ -116,6 +140,9 @@ for (const fields of [
   { game: "Deadlock", coachingFocus: "Both" },
   { game: "Valorant", service: "Coaching duo", coachingFocus: "Mechanics" },
   { service: "Coaching duo", coachingFocus: "Gamesense" },
+  { coachingFocus: "Mechanics", packageId: "guide:dlgamesense" },
+  { coachingFocus: "Mechanics", packagePrice: "$1" },
+  { coachingFocus: "Mechanics", packageId: "" },
   { coachingFocus: "Other" },
   { coachingFocus: ["Mechanics"] },
 ]) {

@@ -141,6 +141,7 @@
             <label class="coaching-format">
               <span>Coaching format</span>
               <select name="service" id="coaching-intake-service" aria-describedby="error-service" required>
+                <option value="">Choose a format</option>
                 <option value="Not sure">Help me choose</option>
                 <option value="Individual coaching">Individual coaching</option>
                 <option value="Coaching duo">Overwatch duo (both skills)</option>
@@ -149,6 +150,12 @@
               </select>
               <small class="field-error" id="error-service"></small>
             </label>
+            <div class="coaching-intake-wide" id="package-field" hidden>
+              <label for="package-picker"><span id="package-label">Coaching package</span></label>
+              <select name="packageId" id="package-picker" required disabled aria-describedby="package-price error-packageId"></select>
+              <div id="package-price" aria-live="polite"></div>
+              <small class="field-error" id="error-packageId"></small>
+            </div>
             <div>
               <label for="coaching-rank"><span>Current rank</span></label>
               <input id="coaching-rank" type="text" name="rank" maxlength="80" placeholder="Rank or unranked" aria-describedby="error-rank" required />

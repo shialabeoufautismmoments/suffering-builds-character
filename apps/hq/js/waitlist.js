@@ -148,6 +148,7 @@ Waitlist.card = function (lead) {
         <span>Submitted ${submitted}</span>
         ${lead.coachingFocus ? `<span>Coaching focus: ${UI.escape(Waitlist.focusLabel(lead))}</span>` : ''}
         ${lead.preferredCoachName ? `<span>Preferred coach: ${UI.escape(lead.preferredCoachName)}</span>` : ''}
+        ${lead.packageName ? `<span>${UI.escape(lead.packageName)} · ${UI.escape(lead.packagePrice)}</span>` : ''}
         ${lead.service ? `<span>${UI.escape(lead.service)}</span>` : ''}
         ${lead.role ? `<span>${UI.escape(lead.role)}</span>` : ''}
         ${lead.referralCode ? `<span>Referral: ${UI.escape(lead.referralCode)}</span>` : ''}
@@ -186,6 +187,7 @@ Waitlist.edit = function (id = '') {
       <label class="field"><span>Discord username</span><input id="l-discord" value="${f('discord')}" placeholder="username"></label>
     </div>
     ${lead?.coachingFocus ? `<p>Coaching focus: ${UI.escape(Waitlist.focusLabel(lead))}</p>` : ''}
+    ${lead?.packageName ? `<p>Package: ${f("packageName")} · ${f("packagePrice")}</p>` : ''}
     ${lead?.preferredCoachName ? `<p>Preferred coach: ${f('preferredCoachName')}</p>` : ''}
     <div class="row">
       <label class="field"><span>Game</span><input id="l-game" value="${f('game', 'Overwatch 2')}"></label>
@@ -277,7 +279,7 @@ Waitlist.convert = function (id) {
       id: uid(), name, game: lead.game || 'Overwatch 2', rank: lead.rank || '', role: lead.role || '',
       discord: lead.discord || '', coachId: lead.assignedCoachId || Access.currentCoachId || '',
       dpi: '', sens: '', cm360: '',
-      notes: [lead.coachingFocus && `Coaching focus: ${Waitlist.focusLabel(lead)}`, lead.internalNotes || lead.goals].filter(Boolean).join('\n'),
+      notes: [lead.packageName && [lead.packageName, lead.packagePrice].join(" · "), lead.coachingFocus && `Coaching focus: ${Waitlist.focusLabel(lead)}`, lead.internalNotes || lead.goals].filter(Boolean).join('\n'),
       goals: lead.goals ? [{ id: uid(), text: lead.goals, done: false, createdAt: new Date().toISOString() }] : [], heroes: [], prs: {}, activity: {},
       referralCode: '', createdAt: new Date().toISOString(),
     };

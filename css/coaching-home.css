@@ -194,6 +194,7 @@ body.hone {
 .hone .coaching-intake-section, .hone .games, #coaching-focuses { scroll-margin-top: 95px; }
 #application-opening { margin-top: 7px; }
 #coaching-other-field[hidden] + #coaching-coach-field[hidden] + .coaching-format { grid-column: 1 / -1; }
+#package-price:not(:empty) { padding: 12px 16px; background: #ff855512; border-left: 3px solid var(--accent); color: var(--text); font-weight: 600; overflow-wrap: anywhere; }
 #coaching-summary { margin: 0 0 24px; color: var(--accent); font-weight: 600; overflow-wrap: anywhere; }
 .hone .coaching-intake-grid > * { min-width: 0; }
 .hone .coaching-intake-form :is(input,select,textarea):focus { border-color: var(--accent); box-shadow: none; }

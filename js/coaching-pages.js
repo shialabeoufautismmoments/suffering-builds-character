@@ -14,7 +14,8 @@ const CoachingPages = (() => {
   function updateCoachPicker(game, focus) {
     const picker = document.getElementById('coaching-coach');
     if (!picker) return;
-    const choices = openings?.coaches.filter(c => canPreferCoach(openings, c.id, game, focus)) || [];
+    const isDuo = picker.form.elements.service.value === 'Coaching duo';
+    const choices = isDuo ? [] : openings?.coaches.filter(c => canPreferCoach(openings, c.id, game, focus)) || [];
     const selected = picker.dataset.game === game ? picker.value : '';
     picker.dataset.game = game;
     if (picker.options.length !== choices.length + 1 || choices.some((coach, i) =>
@@ -28,10 +29,11 @@ const CoachingPages = (() => {
     if (game && openings && requestedCoach) {
       if (!selected && choices.some(c => c.id === requestedCoach)) {
         picker.value = requestedCoach;
+        picker.dispatchEvent(new Event('change'));
       }
       requestedCoach = null;
     }
-    if (selected && !picker.value && coachSupportsFocus(selected, game, focus)) {
+    if (!isDuo && selected && !picker.value && coachSupportsFocus(selected, game, focus)) {
       picker.form.dispatchEvent(new Event('coach-unavailable'));
     }
   }

@@ -10,8 +10,8 @@ const preset = href => coachingPreset(new URL(href.replaceAll("&amp;", "&"), "ht
 test("individual coaching links and the Overwatch duo set focus and format independently", () => {
   const service = id => guide.services.find(item => item.id === id && item.enabled !== false);
   assert.deepEqual(preset(service("mechanics").ctaUrl), { game: "", focus: "Mechanics", service: "Individual coaching" });
-  assert.deepEqual(preset(service("gamesense").ctaUrl), { game: "", focus: "Gamesense", service: "Individual coaching" });
-  for (const id of ["mechanics", "gamesense"]) assert.doesNotMatch(service(id).ctaUrl, /coach=/);
+  assert.deepEqual(preset(service("dlgamesense").ctaUrl), { game: "Deadlock", focus: "Gamesense", service: "Individual coaching" });
+  assert.doesNotMatch(service("mechanics").ctaUrl, /coach=/);
   const duo = roster.coachingDuos.find(item => item.name === service("duo").sourceName);
   for (const link of [duo.ctaUrl, service("duo").ctaUrl, "?service=duo"]) {
     assert.deepEqual(preset(link), { game: "Overwatch", focus: "Both", service: "Coaching duo" });
