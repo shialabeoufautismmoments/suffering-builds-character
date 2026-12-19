@@ -358,6 +358,20 @@ test("without Stripe keys a booking is still saved as a request", async t => {
   assert.equal((await webhook(new Request(`${site}/api/stripe-webhook`, { method: "POST", body: "{}" }))).status, 503);
 });
 
+test("the live site takes only a live key, and previews only a sandbox key", async t => {
+  setup(t);
+  const check = async (context, key) => {
+    globalThis.Netlify.context = { deploy: { context } };
+    globalThis.Netlify.env.set("STRIPE_SECRET_KEY", key);
+    const { payments, livePayments } = await (await openings(new Request(`${site}/api/coaching-openings`))).json();
+    return [payments, livePayments];
+  };
+  assert.deepEqual(await check("production", "rk_live_fixture"), [true, true]);
+  assert.deepEqual(await check("production", "rk_test_fixture"), [false, false]);
+  assert.deepEqual(await check("deploy-preview", "rk_test_fixture"), [true, false]);
+  assert.deepEqual(await check("deploy-preview", "sk_live_fixture"), [false, false]);
+});
+
 test("Coach HQ gets a booking link but cannot mark a lead as paid", async t => {
   setup(t);
   const lead = await newLead();

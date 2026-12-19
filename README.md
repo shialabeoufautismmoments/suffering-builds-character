@@ -906,7 +906,8 @@ the coach will message them on Discord.
 Setup: in Netlify's environment variables, add `STRIPE_SECRET_KEY` and
 `STRIPE_WEBHOOK_SECRET` with Functions access, then redeploy. Use sandbox values
 for Deploy Previews and live values for Production. Until both are set, the form
-saves every booking as a request. Use a restricted key with Checkout Sessions set
+saves every booking as a request. The live site ignores a sandbox key, and
+previews ignore a live one. Use a restricted key with Checkout Sessions set
 to Write, and PaymentIntents and Charges set to Read. If Stripe needs another
 permission, the `book` function log names it.
 
