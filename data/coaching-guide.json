@@ -1,29 +1,29 @@
 {
   "eyebrow": "CHOOSE YOUR COACHING PATH",
-  "intro": "psev coaches mechanics in all games. In Overwatch, choose mechanics, gamesense or both. You can work on both with psev alone or book the duo for feedback from two coaches.",
+  "intro": "Choose mechanics, gamesense or both for any game. Request a coach or let our team match you based on your goals and availability.",
   "services": [
     {
       "id": "mechanics",
       "sourceType": "Manual",
       "name": "Mechanics coaching",
       "bestFor": "Players in any game who know which play to make but struggle to execute it consistently.",
-      "format": "Individual coaching with psev · All games, including Overwatch",
+      "format": "Individual coaching",
       "support": "Review your aim and movement, then practice the shots you miss most often.",
       "features": "Tracking and flicks\nCrosshair placement\nMovement while aiming",
       "ctaLabel": "Apply for mechanics",
-      "ctaUrl": "index.html?focus=mechanics&service=individual&coach=psev#coaching-intake",
+      "ctaUrl": "index.html?focus=mechanics&service=individual#coaching-intake",
       "enabled": true
     },
     {
       "id": "gamesense",
       "sourceType": "Manual",
       "name": "Gamesense coaching",
-      "bestFor": "Overwatch players who want to know which fights to take, where to stand and when to back out.",
-      "format": "Individual coaching with psev · Overwatch only",
+      "bestFor": "Players who want to know which fights to take, where to stand and when to back out.",
+      "format": "Individual coaching",
       "support": "Pause a replay before a key decision and compare your options while there’s still time to act.",
       "features": "Positioning and cover\nCooldown usage\nFight timing and target selection",
       "ctaLabel": "Apply for gamesense",
-      "ctaUrl": "index.html?game=Overwatch&focus=gamesense&service=individual&coach=psev#coaching-intake",
+      "ctaUrl": "index.html?focus=gamesense&service=individual#coaching-intake",
       "enabled": true
     },
     {
@@ -75,7 +75,7 @@
   "faq": [
     {
       "question": "Should I choose mechanics or gamesense?",
-      "answer": "If you had the shot and missed it, start with mechanics. If you’re wondering whether you should have taken the fight, choose gamesense. In Overwatch, psev offers mechanics alone, gamesense alone, or both together. In every other game, psev coaches mechanics.",
+      "answer": "If you had the shot and missed it, start with mechanics. If you’re wondering whether you should have taken the fight, choose gamesense. Choose both if you want to review the decision and practice the play.",
       "enabled": true
     },
     {

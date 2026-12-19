@@ -823,17 +823,20 @@ any extra build settings.
 ### Coaching application links
 
 The application keeps the coaching focus separate from the session format.
-The focus appears in Coach HQ leads and Discord alerts. Use these links for
-individual coaching with psev. The form preselects psev only when Coach HQ
-lists an opening for the selected game.
+The focus appears in Coach HQ leads and Discord alerts. These individual
+coaching links leave the game and coach open.
 
-- Mechanics for any game — `index.html?focus=mechanics&service=individual&coach=psev#coaching-intake`
-- Overwatch gamesense — `index.html?game=Overwatch&focus=gamesense&service=individual&coach=psev#coaching-intake`
-- Both in Overwatch — `index.html?game=Overwatch&focus=both&service=individual&coach=psev#coaching-intake`
+- Mechanics — `index.html?focus=mechanics&service=individual#coaching-intake`
+- Gamesense — `index.html?focus=gamesense&service=individual#coaching-intake`
+- Both — `index.html?focus=both&service=individual#coaching-intake`
+
+Applicants can choose any focus for any game. The coach list follows Coach HQ
+openings. Outside Overwatch, psev can only be requested for mechanics.
+For games outside the HQ list, this is a preference subject to confirmation.
 
 The existing `index.html?service=duo#coaching-intake` link selects both
 focuses and the Overwatch duo. The form and intake function share the
-gamesense eligibility rule in `apps/shared/coaching-focus.mjs`.
+coach preference rules in `apps/shared/coaching-focus.mjs`.
 
 ### Discord coaching applications
 

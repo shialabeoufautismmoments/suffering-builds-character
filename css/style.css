@@ -1247,8 +1247,7 @@ footer {
   gap: 20px;
 }
 
-.home-result-card,
-.home-testimonial-card {
+.home-result-card {
   min-height: 210px;
   margin: 0;
   padding: 24px;
@@ -1295,17 +1294,6 @@ footer {
   color: var(--text-dim);
   font-size: 0.8rem;
 }
-
-.home-testimonial-card blockquote {
-  margin: 0 0 18px;
-  font-family: "Oswald", "Segoe UI", sans-serif;
-  font-size: 1.08rem;
-  line-height: 1.5;
-}
-
-.home-testimonial-card > p { margin: 0; font-weight: 600; }
-.home-testimonial-card > p span { color: var(--text-dim); font-weight: 400; }
-.home-featured-duo { max-width: 980px; margin: 0 auto; }
 
 .coaching-intake-section {
   position: relative;

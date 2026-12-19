@@ -1,4 +1,4 @@
-import { canRequestGamesense, coachingPreset } from "../apps/shared/coaching-focus.mjs";
+import { coachingPreset } from "../apps/shared/coaching-focus.mjs";
 
 function formatDate(iso) {
   return new Date(iso + "T00:00:00").toLocaleDateString(undefined, {
@@ -37,103 +37,25 @@ function quickLinksHtml(site) {
     `).join("");
 }
 
-function homeInitials(name) {
-  return String(name || "").trim().split(/\s+/).filter(Boolean).map(part => part[0]).join("").slice(0, 2).toUpperCase();
-}
-
-function homeAvatarHtml(player) {
-  return player.photo
-    ? `<img class="player-avatar" src="${player.photo}" alt="${player.name}" />`
-    : `<div class="player-avatar">${homeInitials(player.name)}</div>`;
-}
-
-function homeFeaturesHtml(features) {
-  const items = String(features || "").split("\n").map(item => item.trim()).filter(Boolean);
-  return items.length ? `<ul class="pricing-features">${items.map(item => `<li>${item}</li>`).join("")}</ul>` : "";
-}
-
-function resolveFeaturedDuo(playersData, testimonialsData) {
-  const playersById = new Map((playersData.players || []).map(player => [player.id, player]));
-  const enabledCoachIds = new Set((testimonialsData.coaches || [])
-    .filter(coach => coach.enabled !== false)
-    .map(coach => coach.playerId));
-  const resolved = (playersData.coachingDuos || [])
-    .filter(duo => duo.enabled !== false)
-    .map(duo => ({
-      ...duo,
-      first: playersById.get(duo.firstCoachId),
-      second: playersById.get(duo.secondCoachId)
-    }))
-    .filter(duo => duo.first && duo.second && duo.first.id !== duo.second.id &&
-      enabledCoachIds.has(duo.first.id) && enabledCoachIds.has(duo.second.id));
-  return resolved.find(duo => duo.featured) || resolved[0] || null;
-}
-
-function homeDuoMemberHtml(player) {
-  return `<div class="coaching-duo-member" style="--card-accent:${player.accent}">
-    ${homeAvatarHtml(player)}
-    <div><h3>${player.name}</h3><p class="role">${player.role} &middot; ${player.game}</p></div>
-  </div>`;
-}
-
-function renderHomeProof(spotlightsData, testimonialsData) {
+function renderHomeProof(spotlightsData) {
   const section = document.getElementById("home-proof-section");
   const grid = document.getElementById("home-proof-grid");
   const publicResults = (spotlightsData.spotlights || []).filter(item => item.enabled !== false && item.consentConfirmed === true);
-  const spotlight = publicResults.find(item => item.featured) || publicResults[0];
-  const testimonial = (testimonialsData.testimonials || []).find(item => item.enabled !== false);
-
-  if (!spotlight && !testimonial) {
-    section.hidden = true;
-    return;
-  }
-
-  section.hidden = false;
-  grid.innerHTML = `
-    ${spotlight ? `<a class="home-result-card" href="player-spotlight.html?slug=${encodeURIComponent(spotlight.slug)}">
+  const results = publicResults.sort((a, b) => Number(!!b.featured) - Number(!!a.featured)).slice(0, 2);
+  section.hidden = !results.length;
+  grid.innerHTML = results.map(spotlight => `
+    <a class="home-result-card" href="player-spotlight.html?slug=${encodeURIComponent(spotlight.slug)}">
       <div class="home-proof-kicker">PLAYER RESULT</div>
       <div class="home-result-content">
         ${spotlight.photo ? `<img src="${spotlight.photo}" alt="${spotlight.playerName}" />` : ""}
         <div><strong>${spotlight.summary || spotlight.result || spotlight.playerName}</strong><span>${spotlight.playerName} &middot; Read the result &rarr;</span></div>
       </div>
-    </a>` : ""}
-    ${testimonial ? `<article class="home-testimonial-card">
-      <div class="home-proof-kicker">CLIENT FEEDBACK</div>
-      <blockquote>“${testimonial.quote}”</blockquote>
-      <p>${testimonial.name}${testimonial.role ? ` <span>&middot; ${testimonial.role}</span>` : ""}</p>
-    </article>` : ""}
-  `;
-}
-
-function renderHomeDuo(duo) {
-  const section = document.getElementById("home-featured-duo-section");
-  const container = document.getElementById("home-featured-duo");
-  if (!duo) {
-    section.hidden = true;
-    return;
-  }
-
-  const ctaUrl = duo.ctaUrl || "index.html?service=duo#coaching-intake";
-  section.hidden = false;
-  container.innerHTML = `<article class="coaching-duo-card home-featured-duo">
-    <h3 class="coaching-duo-title">${duo.name || `${duo.first.name} + ${duo.second.name}`}</h3>
-    ${duo.tagline ? `<p class="coaching-duo-tagline">${duo.tagline}</p>` : ""}
-    <div class="coaching-duo-members">
-      ${homeDuoMemberHtml(duo.first)}
-      <span class="coaching-duo-plus" aria-hidden="true">+</span>
-      ${homeDuoMemberHtml(duo.second)}
-    </div>
-    ${duo.price ? `<div class="coaching-duo-price">${duo.price}</div>` : ""}
-    ${homeFeaturesHtml(duo.features)}
-    <div class="coaching-duo-actions"><a class="hero-button" href="${ctaUrl}">${duo.ctaLabel || "Apply for Duo Coaching"}</a></div>
-  </article>`;
+    </a>`).join("");
 }
 
 async function renderHomeContent() {
-  const [newsData, playersData, testimonialsData, spotlightsData] = await Promise.all([
+  const [newsData, spotlightsData] = await Promise.all([
     fetch("data/news.json", { cache: "no-store" }).then(res => res.json()).catch(() => ({ news: [] })),
-    fetch("data/players.json", { cache: "no-store" }).then(res => res.json()).catch(() => ({ players: [], coachingDuos: [] })),
-    fetch("data/testimonials.json", { cache: "no-store" }).then(res => res.json()).catch(() => ({ coaches: [], testimonials: [] })),
     fetch("data/spotlights.json", { cache: "no-store" }).then(res => res.json()).catch(() => ({ spotlights: [] }))
   ]);
 
@@ -147,16 +69,9 @@ async function renderHomeContent() {
     </article>
   `).join("") : "<p>No announcements yet.</p>";
 
-  renderHomeProof(spotlightsData, testimonialsData);
-  renderHomeDuo(resolveFeaturedDuo(playersData, testimonialsData));
-  for (const image of document.querySelectorAll('.home-result-card img, .home-featured-duo img')) {
-    const fallback = () => {
-      if (!image.classList.contains('player-avatar')) return image.remove();
-      const badge = document.createElement('div');
-      badge.className = 'player-avatar';
-      badge.textContent = homeInitials(image.alt);
-      image.replaceWith(badge);
-    };
+  renderHomeProof(spotlightsData);
+  for (const image of document.querySelectorAll(".home-result-card img")) {
+    const fallback = () => image.remove();
     if (image.complete && !image.naturalWidth) fallback();
     else image.addEventListener('error', fallback, { once: true });
   }
@@ -279,14 +194,7 @@ function setupCoachingIntake(site, overwatch) {
 
   function syncFocus() {
     const overwatch = game.value === "Overwatch";
-    const canAsk = canRequestGamesense(game.value, coach.value);
-    for (const option of focus.options) {
-      if (!option.value || option.value === "Mechanics") continue;
-      option.hidden = option.disabled = Boolean(game.value) && !canAsk;
-      const label = option.value === "Both" ? "Mechanics and gamesense" : "Gamesense";
-      option.text = overwatch ? label : canAsk ? "Ask about " + label.toLowerCase() : label + " (Overwatch)";
-    }
-    if (game.value && !canAsk) focus.value = "Mechanics";
+    window.CoachingPages?.updateStatus();
     duo.hidden = duo.disabled = !overwatch;
     if (service.value === duo.value && (!overwatch || focus.value !== "Both")) service.value = "Not sure";
     if (focus.value) validateField(focus);
@@ -295,7 +203,6 @@ function setupCoachingIntake(site, overwatch) {
   function syncGameFields() {
     otherGame.disabled = game.value !== "Other";
     document.getElementById("coaching-other-field").hidden = otherGame.disabled;
-    window.CoachingPages?.updateStatus();
     syncFocus();
     if (active) active.rank = rankPicker.value;
     active = drafts.get(game.value);
@@ -367,45 +274,25 @@ function setupCoachingIntake(site, overwatch) {
   }
 
   game.addEventListener("change", syncGameFields);
-  coach.addEventListener("change", syncFocus);
-  focus.addEventListener("change", () => {
-    if (!game.value && focus.value && focus.value !== "Mechanics") {
-      game.value = "Overwatch";
-      syncGameFields();
-      validateField(game);
-    } else syncFocus();
-  });
+  focus.addEventListener("change", syncFocus);
   service.addEventListener("change", () => {
     if (service.value === duo.value) {
       focus.value = "Both";
-      validateField(focus);
+      syncFocus();
     }
   });
   hero.addEventListener("change", () => {
     if (hero.value) active.heroes.set(hero.value, hero.selectedOptions[0].label);
     renderHeroPicks();
   });
-  function applyPreset(search) {
-    const preset = coachingPreset(search);
-    if (preset.game && [...game.options].some(option => option.value === preset.game)) {
-      game.value = preset.game;
-      validateField(game);
-    }
-    if (preset.focus) focus.value = preset.focus;
-    if (preset.service) service.value = preset.service;
-    syncGameFields();
+  const preset = coachingPreset(params);
+  if (preset.game && [...game.options].some(option => option.value === preset.game)) {
+    game.value = preset.game;
+    validateField(game);
   }
-  applyPreset(params);
-
-  // Switching focus from the masthead should keep a partially filled application.
-  for (const link of document.querySelectorAll(".focus-actions a")) {
-    link.addEventListener("click", event => {
-      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      event.preventDefault();
-      applyPreset(new URL(link.href).searchParams);
-      showStep(0);
-    });
-  }
+  if (preset.focus) focus.value = preset.focus;
+  if (preset.service) service.value = preset.service;
+  syncGameFields();
 
   form.querySelectorAll("input, select, textarea").forEach(field => {
     field.addEventListener("blur", () => validateField(field));
@@ -421,7 +308,6 @@ function setupCoachingIntake(site, overwatch) {
   showStep(0, false);
 
   form.addEventListener("coach-unavailable", () => {
-    syncFocus();
     showStep(0, false);
     status.className = "coaching-intake-status error";
     status.setAttribute("role", "alert");
@@ -510,7 +396,7 @@ async function renderHome() {
   setupCoachingIntake(site, await overwatchCatalog);
   await renderHomeContent();
 
-  // The proof and featured-duo sections expand after their data loads. Restore
+  // Player results expand after their data loads. Restore
   // direct links to the form after that reflow so the sticky header does not
   // leave applicants several sections above it.
   if (window.location.hash === "#coaching-intake") {

@@ -61,17 +61,6 @@ body.hone {
 .hone .hero-button:hover { border-color: #ff8555; background: #ff8555; }
 .hone .hero-button-secondary { color: var(--text); border-color: #505155; background: #141518c9; }
 .hone .hero-button-secondary:hover { background: #232428; border-color: #999; }
-.hone .focus-actions .hero-button {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: 4px 24px;
-  min-width: 222px;
-  text-align: left;
-  padding: 13px 20px;
-  font-size: .97rem;
-}
-.focus-actions small { grid-row: 2; font-weight: 600; }
-.focus-actions span { grid-column: 2; grid-row: 1 / 3; }
 .coaching-focus-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
 .focus-card {
   display: flex;
@@ -199,9 +188,8 @@ body.hone {
 }
 [data-state="open"] { --dot: #6fe6a6; }
 [data-state="waitlist"] { --dot: #ffc56e; }
-.hone .home-result-card, .hone .home-testimonial-card, .hone .coaching-intake-section,
-.hone .home-featured-duo, .hone .card-list-item, .hone .news-item { background: var(--card); border-radius: 7px; }
-.hone .home-featured-duo { max-width: 100%; }
+.hone .home-result-card, .hone .coaching-intake-section,
+.hone .card-list-item, .hone .news-item { background: var(--card); border-radius: 7px; }
 .hone .coaching-intake-heading h2 { margin-bottom: 10px; }
 .hone .coaching-intake-section, .hone .games, #coaching-focuses { scroll-margin-top: 95px; }
 #application-opening { margin-top: 7px; }
@@ -274,7 +262,6 @@ body.hone {
   .game-grid { gap: 12px; }
 }
 @media (max-width: 540px) {
-  .hone .focus-actions .hero-button { width: min(100%, 300px); padding: 11px 16px; }
   .game-grid { grid-template-columns: 1fr; }
   .game-card { padding: 20px; }
   .card-top { position: absolute; right: 20px; top: 20px; font-size: 0; }

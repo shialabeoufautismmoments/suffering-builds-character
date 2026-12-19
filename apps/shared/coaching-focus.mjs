@@ -1,20 +1,24 @@
 export const COACHING_FOCUSES = ["Mechanics", "Gamesense", "Both"];
 
-// Another coach's published opening allows an inquiry about their own game.
-export function canRequestGamesense(game, preferredCoachId) {
-  return game === "Overwatch" || Boolean(preferredCoachId && preferredCoachId !== "psev");
+export function coachSupportsFocus(coachId, game, focus) {
+  return coachId !== "psev" || game === "Overwatch" || focus === "Mechanics";
+}
+
+export function canPreferCoach(openings, coachId, game, focus) {
+  if (!game || !coachSupportsFocus(coachId, game, focus)) return false;
+  const listed = openings.games.find(name => name.toLowerCase() === game.toLowerCase());
+  // Outside the HQ game list, a mechanics request is a preference, not a published opening.
+  if (!listed) return coachId === "psev" && focus === "Mechanics";
+  return openings.entries.some(entry =>
+    entry.game === listed && entry.coach === coachId && entry.status === "open");
 }
 
 export function coachingPreset(params) {
-  let game = params.get("game") || "";
-  let focus = COACHING_FOCUSES.find(value => value.toLowerCase() === params.get("focus")) || "";
+  const game = params.get("game") || "";
+  const focus = COACHING_FOCUSES.find(value => value.toLowerCase() === params.get("focus")) || "";
   const format = params.get("service");
   if (format === "duo" && (!focus || focus === "Both") && (!game || game === "Overwatch")) {
     return { game: "Overwatch", focus: "Both", service: "Coaching duo" };
-  }
-  if (focus && focus !== "Mechanics") {
-    game ||= "Overwatch";
-    if (game !== "Overwatch") focus = "";
   }
   return { game, focus, service: format === "individual" ? "Individual coaching" : "" };
 }

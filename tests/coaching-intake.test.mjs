@@ -126,8 +126,20 @@ for (const fields of [
   });
 }
 
-test("gamesense inquiries outside Overwatch require another open coach", async t => {
-  await submit(t, bot, { fields: { game: "Other", coachingFocus: "Gamesense" }, invalid: true });
+for (const game of ["Valorant", "Quake"]) {
+  for (const coachingFocus of ["Mechanics", "Gamesense", "Both"]) {
+    test(`accept ${game} ${coachingFocus} without a preferred coach or a published opening`, async t => {
+      await submit(t, bot, { fields: { game, coachingFocus } });
+    });
+  }
+}
+
+test("psev can be requested for mechanics in unlisted games", async t => {
+  await submit(t, bot, { fields: { game: "Quake", coachingFocus: "Mechanics" }, preference: "psev" });
+});
+
+test("custom game names do not bypass psev's mechanics restriction", async t => {
+  await submit(t, bot, { fields: { game: "Quake", coachingFocus: "Both" }, preference: "psev", invalid: true });
 });
 
 test("an explicit inquiry about gamesense can reach a different open coach", async t => {

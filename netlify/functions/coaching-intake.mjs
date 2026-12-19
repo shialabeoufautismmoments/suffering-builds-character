@@ -1,4 +1,4 @@
-import { COACHING_FOCUSES, canRequestGamesense } from "../../apps/shared/coaching-focus.mjs";
+import { COACHING_FOCUSES, canPreferCoach, coachSupportsFocus } from "../../apps/shared/coaching-focus.mjs";
 import { createCoachingLead } from "../lib/coaching-leads.mjs";
 import { readOpenings } from "../lib/coaching-openings.mjs";
 import { recordSiteEvent } from "../lib/site-analytics.mjs";
@@ -121,11 +121,10 @@ export default async (request) => {
   if (service === "Coaching duo" && (game !== "Overwatch" || (coachingFocus && coachingFocus !== "Both"))) {
     return json({ error: "Duo coaching covers both mechanics and gamesense in Overwatch." }, 400);
   }
-  if (coachingFocus && coachingFocus !== "Mechanics" && !canRequestGamesense(game, input.preferredCoachId)) {
-    return json({ error: "psev offers gamesense coaching only for Overwatch. Choose mechanics or ask another available coach." }, 400);
-  }
-
   if (input.preferredCoachId) {
+    if (!coachSupportsFocus(input.preferredCoachId, game, coachingFocus)) {
+      return json({ error: "For this game, choose mechanics with psev or leave the coach preference open." }, 400);
+    }
     let openings;
     try {
       openings = await readOpenings();
@@ -133,8 +132,7 @@ export default async (request) => {
       return json({ error: "We couldn't check coach availability. Try again or go back and select Help me choose." }, 503);
     }
     const coach = openings.coaches.find(c => c.id === input.preferredCoachId);
-    if (!coach || !openings.entries.some(entry => entry.coach === coach.id &&
-        entry.game === application.game && entry.status === "open")) {
+    if (!coach || !canPreferCoach(openings, coach.id, game, coachingFocus)) {
       return json({ code: "coach_unavailable", error: "Please review your coach preference." }, 409);
     }
     application.preferredCoachId = coach.id;

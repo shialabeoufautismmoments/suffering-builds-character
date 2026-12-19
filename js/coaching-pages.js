@@ -1,3 +1,5 @@
+import { canPreferCoach, coachSupportsFocus } from '../apps/shared/coaching-focus.mjs';
+
 // Shared by the homepage, the game pages and links into the application.
 const CoachingPages = (() => {
   let openings;
@@ -9,11 +11,10 @@ const CoachingPages = (() => {
     return coach.name + (game === 'Overwatch' ? ' · Either focus or both' : ' · Mechanics only');
   }
 
-  function updateCoachPicker(game) {
+  function updateCoachPicker(game, focus) {
     const picker = document.getElementById('coaching-coach');
     if (!picker) return;
-    const choices = openings?.coaches.filter(c => openings.entries.some(entry =>
-      entry.game === game && entry.coach === c.id && entry.status === 'open')) || [];
+    const choices = openings?.coaches.filter(c => canPreferCoach(openings, c.id, game, focus)) || [];
     const selected = picker.dataset.game === game ? picker.value : '';
     picker.dataset.game = game;
     if (picker.options.length !== choices.length + 1 || choices.some((coach, i) =>
@@ -23,33 +24,35 @@ const CoachingPages = (() => {
     picker.disabled = !choices.length;
     document.getElementById('coaching-coach-field').hidden = picker.disabled;
     picker.value = choices.some(c => c.id === selected) ? selected : '';
-    // Only preselect a linked coach once, and only from published openings.
+    // Only preselect a linked coach once, if eligible for this game and focus.
     if (game && openings && requestedCoach) {
       if (!selected && choices.some(c => c.id === requestedCoach)) {
         picker.value = requestedCoach;
-        picker.dispatchEvent(new Event('change'));
       }
       requestedCoach = null;
     }
-    if (selected && !picker.value) picker.form.dispatchEvent(new Event('coach-unavailable'));
+    if (selected && !picker.value && coachSupportsFocus(selected, game, focus)) {
+      picker.form.dispatchEvent(new Event('coach-unavailable'));
+    }
   }
 
   function updateStatus() {
     const field = document.getElementById('application-opening');
+    const focus = document.getElementById('coaching-focus')?.value;
     if (field) {
       const game = document.getElementById('coaching-game').value;
       field.hidden = !document.querySelector(`.game-card [data-availability="${CSS.escape(game)}"]`);
       field.dataset.availability = game;
-      updateCoachPicker(game);
+      updateCoachPicker(game, focus);
     }
     for (const element of document.querySelectorAll('[data-availability]')) {
-      const entries = openings?.entries.filter(item => item.game === element.dataset.availability) || [];
+      const entries = openings?.entries.filter(item => item.game === element.dataset.availability &&
+        (element !== field || !focus || coachSupportsFocus(item.coach, item.game, focus))) || [];
       const accepting = entries.filter(item => item.status === 'open');
       const state = accepting.length ? 'open' : entries.length ? 'waitlist' : 'ask';
       const labels = { ask: 'Ask about availability', open: 'Accepting clients', waitlist: 'Waitlist only' };
       element.dataset.state = state;
-      const names = accepting.map(item => openings.coaches.find(c => c.id === item.coach)?.name).filter(Boolean);
-      element.textContent = names.length && !element.closest('.game-card') ? names.join(', ') + ' · ' + labels.open : labels[state];
+      element.textContent = labels[state];
       const roster = document.getElementById('available-coaches');
       if (roster && element.dataset.availability === document.body.dataset.game) {
         roster.replaceChildren();
@@ -60,7 +63,6 @@ const CoachingPages = (() => {
           li.textContent = coachLabel(coach, entry.game) + ' · ' + labels[entry.status];
           roster.append(li);
         }
-        element.textContent = labels[state];
         for (const button of document.querySelectorAll('[data-apply]')) {
           const focus = new URL(button.href).searchParams.get('focus');
           button.dataset.defaultLabel ||= button.textContent;
@@ -78,7 +80,7 @@ const CoachingPages = (() => {
       const res = await fetch('/api/coaching-openings', { cache: 'no-store', signal: AbortSignal.timeout(8000) });
       if (!res.ok) throw new Error();
       const data = await res.json();
-      if (!Array.isArray(data.entries) || !Array.isArray(data.coaches)) throw new Error();
+      if (!Array.isArray(data.entries) || !Array.isArray(data.coaches) || !Array.isArray(data.games)) throw new Error();
       openings = data;
     } catch {
       openings = null;
@@ -90,7 +92,7 @@ const CoachingPages = (() => {
 
   function setupLinks() {
     const source = new URLSearchParams(location.search);
-    for (const link of document.querySelectorAll('.game-card, .focus-actions a, [data-apply], [data-games]')) {
+    for (const link of document.querySelectorAll('.game-card, [data-apply], [data-games]')) {
       const dest = new URL(link.href);
       for (const key of ['ref', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term']) {
         if (source.has(key)) dest.searchParams.set(key, source.get(key));
