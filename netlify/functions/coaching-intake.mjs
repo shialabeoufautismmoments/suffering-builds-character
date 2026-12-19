@@ -142,7 +142,7 @@ export default async (request) => {
       acceptedPolicies: {
         privacy: "2026-08-25",
         terms: "2026-08-25",
-        cancellation: "2026-08-24",
+        cancellation: "2026-12-19",
         acceptedAt: new Date().toISOString(),
       },
     });
