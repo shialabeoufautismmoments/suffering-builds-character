@@ -1,5 +1,6 @@
 import { verifySession } from "../lib/coach-auth.mjs";
 import { key, openingStore, publicEntries, readOpenings } from "../lib/coaching-openings.mjs";
+import { livePayments, paymentsEnabled } from "../lib/lead-payments.mjs";
 export { availabilityCoaches } from "../lib/coaching-openings.mjs";
 
 const json = (value, status = 200) => Response.json(value, { status, headers: { "Cache-Control": "no-store" } });
@@ -8,7 +9,7 @@ export default async function openings(request) {
   if (!["GET", "PUT"].includes(request.method)) return json({ error: "Method not allowed." }, 405);
   if (request.method === "PUT" && !verifySession(request)) return json({ error: "Unlock Coach HQ again." }, 401);
   try {
-    if (request.method === "GET") return json(await readOpenings());
+    if (request.method === "GET") return json({ ...await readOpenings(), payments: paymentsEnabled(), livePayments: livePayments() });
     const body = await request.json().catch(() => null);
     const entries = publicEntries(body?.entries);
     if (!Array.isArray(body?.entries) || entries.length !== body.entries.length ||

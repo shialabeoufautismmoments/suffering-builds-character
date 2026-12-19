@@ -1486,6 +1486,11 @@ footer {
   margin-top: 24px;
 }
 
+.coaching-booking-return { margin: 24px 0 0; padding: 18px; border: 1px solid var(--border); border-left: 3px solid #72d99f; line-height: 1.6; }
+.coaching-booking-return a { color: var(--accent-bright); text-decoration: underline; text-underline-offset: 3px; }
+.coaching-booking-return.needs-action { border-left-color: #ff7b72; }
+.coaching-intake-section [hidden] { display: none !important; }
+.coaching-payment-note { margin: 18px 0 0; color: var(--text-dim); font-size: 0.85rem; line-height: 1.55; }
 .coaching-intake-submit .hero-button { cursor: pointer; }
 .coaching-intake-submit .hero-button:disabled { cursor: wait; opacity: 0.6; }
 .coaching-intake-submit-end { justify-content: flex-end; }

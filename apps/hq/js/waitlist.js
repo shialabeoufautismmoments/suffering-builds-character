@@ -1,5 +1,5 @@
 /* =============================================================================
-   LEADS - durable coaching application pipeline. Website submissions live in
+   LEADS - durable pipeline of bookings and requests. Website submissions live in
    Netlify Blobs; older desktop-only leads remain editable for compatibility.
    ============================================================================= */
 const Waitlist = {
@@ -14,6 +14,17 @@ const Waitlist = {
 Waitlist.isRemote = () => !!(window.COACHSBC_WEB && window.api.coachLeadsGet);
 Waitlist.isOpen = lead => !['Closed', 'Archived'].includes(lead.status || 'New');
 Waitlist.focusLabel = lead => lead.coachingFocus === 'Both' ? 'Mechanics and gamesense' : lead.coachingFocus;
+Waitlist.paymentLabel = function ({ payment }) {
+  if (!payment) return '';
+  const label = { unpaid: 'Not paid yet', expired: 'Not paid, checkout expired', processing: 'Payment processing', failed: 'Payment failed' }[payment.status]
+    || payment.status[0].toUpperCase() + payment.status.slice(1);
+  const amount = `$${(payment.amount / 100).toFixed(2)} ${payment.currency.toUpperCase()}`;
+  return `${payment.test ? '[TEST] ' : ''}${label}: ${amount}${payment.sessions > 1 ? ` for ${payment.sessions} sessions` : ''}`;
+};
+Waitlist.copyPaymentLink = async function (id) {
+  try { await navigator.clipboard.writeText(Waitlist.find(id).paymentUrl); UI.toast('Booking link copied.', 'good'); }
+  catch { UI.toast('Could not copy the booking link.', 'bad'); }
+};
 Waitlist.coachName = id => ((DB.coaches || []).find(coach => coach.id === id) || {}).name || 'Unassigned';
 Waitlist.all = function () {
   const remoteIds = new Set(Waitlist.items.map(lead => lead.id));
@@ -46,7 +57,7 @@ Waitlist.load = async function () {
 
 UI.renderers.waitlist = function (el) {
   if (Waitlist.isRemote() && !Waitlist.loaded) {
-    el.innerHTML = `<div class="page-head"><div><div class="kicker">COACHING PIPELINE</div><h1>Leads</h1><div class="sub">Loading saved applications...</div></div></div>`;
+    el.innerHTML = `<div class="page-head"><div><div class="kicker">COACHING PIPELINE</div><h1>Leads</h1><div class="sub">Loading saved bookings...</div></div></div>`;
     Waitlist.load();
     return;
   }
@@ -61,7 +72,7 @@ UI.renderers.waitlist = function (el) {
 
   el.innerHTML = `
     <div class="page-head">
-      <div><div class="kicker">COACHING PIPELINE</div><h1>Leads</h1><div class="sub">Every website application is saved here before Discord is notified.</div></div>
+      <div><div class="kicker">COACHING PIPELINE</div><h1>Leads</h1><div class="sub">Every website booking and request is saved here before Discord is notified.</div></div>
       <div class="flex gap-sm wrap">
         ${window.api?.coachingOpenings ? '<button class="btn" onclick="Waitlist.openings()">Public availability</button>' : ''}
         <button class="btn btn-primary" onclick="Waitlist.edit()">+ Add lead</button>
@@ -75,7 +86,7 @@ UI.renderers.waitlist = function (el) {
       ${Waitlist.isRemote() ? '<button class="btn btn-sm btn-ghost" onclick="Waitlist.reload()">Refresh</button>' : ''}
     </div>
     ${visible.length ? `<div class="lead-list">${visible.map(Waitlist.card).join('')}</div>`
-      : UI.emptyState('INBOX', `No ${Waitlist.filter.toLowerCase()} leads`, 'New coaching applications will appear here automatically.')}`;
+      : UI.emptyState('INBOX', `No ${Waitlist.filter.toLowerCase()} leads`, 'New bookings and requests will appear here automatically.')}`;
 
   if (Waitlist.focusId) {
     const targetId = Waitlist.focusId;
@@ -151,6 +162,7 @@ Waitlist.card = function (lead) {
         ${lead.coachingFocus ? `<span>Coaching focus: ${UI.escape(Waitlist.focusLabel(lead))}</span>` : ''}
         ${lead.preferredCoachName ? `<span>Preferred coach: ${UI.escape(lead.preferredCoachName)}</span>` : ''}
         ${lead.packageName ? `<span>${UI.escape(lead.packageName)} · ${UI.escape(lead.packagePrice)}</span>` : ''}
+        ${lead.payment ? `<span><b>${UI.escape(Waitlist.paymentLabel(lead))}</b></span>` : ''}
         ${lead.service ? `<span>${UI.escape(lead.service)}</span>` : ''}
         ${lead.role ? `<span>${UI.escape(lead.role)}</span>` : ''}
         ${lead.referralCode ? `<span>Referral: ${UI.escape(lead.referralCode)}</span>` : ''}
@@ -161,7 +173,7 @@ Waitlist.card = function (lead) {
     <div class="lead-card-controls">
       <label><span>Status</span><select onchange="Waitlist.quickUpdate('${id}', 'status', this.value)">${Waitlist.statuses.map(value => `<option ${value === status ? 'selected' : ''}>${value}</option>`).join('')}</select></label>
       <label><span>Assigned coach</span><select onchange="Waitlist.quickUpdate('${id}', 'assignedCoachId', this.value)">${coachOptions}</select></label>
-      <div class="lead-actions">${status !== 'Booked' ? `<button class="btn btn-xs btn-primary" onclick="Waitlist.convert('${id}')">Convert</button>` : ''}<button class="btn btn-xs btn-ghost" onclick="Waitlist.edit('${id}')">Open</button>${status !== 'Archived' ? `<button class="btn btn-xs btn-danger" onclick="Waitlist.archive('${id}')">Archive</button>` : ''}</div>
+      <div class="lead-actions">${lead.paymentUrl ? `<button class="btn btn-xs btn-ghost" onclick="Waitlist.copyPaymentLink('${id}')">Copy booking link</button>` : ''}${status !== 'Booked' ? `<button class="btn btn-xs btn-primary" onclick="Waitlist.convert('${id}')">Convert</button>` : ''}<button class="btn btn-xs btn-ghost" onclick="Waitlist.edit('${id}')">Open</button>${status !== 'Archived' ? `<button class="btn btn-xs btn-danger" onclick="Waitlist.archive('${id}')">Archive</button>` : ''}</div>
     </div>
   </article>`;
 };
@@ -285,8 +297,14 @@ Waitlist.convert = function (id) {
       goals: lead.goals ? [{ id: uid(), text: lead.goals, done: false, createdAt: new Date().toISOString() }] : [], heroes: [], prs: {}, activity: {},
       referralCode: '', leadId: id, createdAt: new Date().toISOString(),
     };
+    if (lead.payment?.status === 'paid') {
+      client.packages = [{
+        id: uid(), name: lead.packageName, total: lead.payment.sessions, used: 0,
+        price: lead.payment.amount / 100, paid: true, date: UI.today(),
+      }];
+    }
     if (Mechanics.catalogFor(client)) {
-      // The application stores the selected names in the existing role / heroes field.
+      // The booking form stores the selected names in the existing role / heroes field.
       const names = client.role.split(',').map(name => Mechanics.hero(name, client)?.name).filter(Boolean);
       client.heroes = Array.from(new Set(names), name => Mechanics.poolEntry(name, client));
     }

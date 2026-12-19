@@ -17,7 +17,7 @@
     }
   ],
   "availabilityTitle": "Coach availability",
-  "followUp": "Share your time zone and preferred hours in the application. We’ll follow up on Discord {responseTime}.",
+  "followUp": "Book a session, then set a time with your coach. If you need something without a listed price, send a request and we’ll reply on Discord {responseTime}.",
   "bringTitle": "What to bring",
   "bring": "Your Legends, current rank, input device and a weapon you find hard to control. A clip of a missed spray is helpful.",
   "practiceTitle": "Try this in your next review",

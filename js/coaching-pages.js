@@ -1,6 +1,8 @@
-import { canPreferCoach, coachSupportsFocus } from '../apps/shared/coaching-focus.mjs';
+import { COACHING_FOCUSES, canPreferCoach, coachSupportsFocus, coachingPreset } from '../apps/shared/coaching-focus.mjs';
+import { matchingPackages, oneTimeCharge } from '../apps/shared/coaching-packages.mjs';
+import { catalogPromise } from './coaching-catalog.js';
 
-// Shared by the homepage, the game pages and links into the application.
+// Shared by the homepage, the game pages and links into the booking form.
 const CoachingPages = (() => {
   let openings;
   let catalog = [];
@@ -43,6 +45,16 @@ const CoachingPages = (() => {
     }
   }
 
+  function canBook(params) {
+    const { game, focus, service } = coachingPreset(params);
+    return (focus ? [focus] : COACHING_FOCUSES).some(coachingFocus => {
+      const availableCoachIds = openings?.coaches.map(c => c.id)
+        .filter(id => canPreferCoach(openings, id, game, coachingFocus, catalog)) || [];
+      return (service ? [service] : ['Individual coaching', 'Coaching duo']).some(service =>
+        matchingPackages(catalog, { service, game, coachingFocus, availableCoachIds }).some(oneTimeCharge));
+    });
+  }
+
   function updateStatus() {
     const field = document.getElementById('application-opening');
     const focus = document.getElementById('coaching-focus')?.value;
@@ -72,10 +84,12 @@ const CoachingPages = (() => {
           roster.append(li);
         }
         for (const button of document.querySelectorAll('[data-apply]')) {
-          const focus = new URL(button.href).searchParams.get('focus');
+          const params = new URL(button.href).searchParams;
+          const focus = params.get('focus');
           button.dataset.defaultLabel ||= button.textContent;
-          button.textContent = state === 'waitlist'
-            ? (focus ? `Join the waitlist for ${focus}` : 'Join the waitlist') : button.dataset.defaultLabel;
+          button.textContent = state === 'waitlist' ? (focus ? `Join the waitlist for ${focus}` : 'Join the waitlist')
+            : canBook(params) ? button.dataset.defaultLabel
+            : focus ? `Ask about ${focus}` : 'Ask about a session →';
         }
       }
     }
@@ -194,6 +208,7 @@ const CoachingPages = (() => {
     if (game) {
       if (site?.coachingResponseTime) document.querySelector('[data-response-time]').textContent = site.coachingResponseTime;
       loadGameCopy(site);
+      catalogPromise.then(items => { catalog = items || []; updateStatus(); });
       if (!isPageDisabled(site, 'spotlights')) showResults(game);
       document.querySelector('.site-nav a[href="coaching.html"]')?.classList.add('active');
     }
@@ -209,6 +224,6 @@ const CoachingPages = (() => {
     document.addEventListener('visibilitychange', refresh);
     window.addEventListener('pageshow', event => { if (event.persisted) refresh(); });
   });
-  return { updateStatus, refresh, setCatalog(items) { catalog = items; } };
+  return { updateStatus, refresh, takesPayments: () => openings?.payments === true, setCatalog(items) { catalog = items; } };
 })();
 window.CoachingPages = CoachingPages;

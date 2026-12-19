@@ -1,5 +1,6 @@
-import { coachingPackages, matchingPackages } from "../apps/shared/coaching-packages.mjs";
+import { matchingPackages, oneTimeCharge } from "../apps/shared/coaching-packages.mjs";
 import { coachingPreset } from "../apps/shared/coaching-focus.mjs";
+import { catalogPromise } from "./coaching-catalog.js";
 
 function formatDate(iso) {
   return new Date(iso + "T00:00:00").toLocaleDateString(undefined, {
@@ -85,11 +86,42 @@ const overwatchCatalog = import("../apps/shared/overwatch-catalog.mjs")
     return null; // Keep the free-text fields available if the catalog fails to load.
   });
 
-const catalogPromise = Promise.all(["coaching-guide", "testimonials", "team-coaching", "players"].map(async file => {
-  const response = await fetch("data/" + file + ".json", { cache: "no-store" });
-  if (!response.ok) throw new Error("Could not load packages");
-  return response.json();
-})).then(data => coachingPackages(...data)).catch(() => null);
+// Kept in this tab while the player is on Stripe's page.
+const CHECKOUT_KEY = "hone-checkout";
+const usd = cents => "$" + (cents / 100).toFixed(cents % 100 ? 2 : 0) + " USD";
+
+function statusLink(href, text) {
+  const link = document.createElement("a");
+  link.href = href;
+  link.textContent = text;
+  return link;
+}
+
+// The server has already checked the payment. This only tells the player what happens next.
+function showBookingReturn(form, responseTime) {
+  const url = new URL(window.location.href);
+  const state = url.searchParams.get("booking");
+  if (!state) return;
+  let saved = "";
+  try { saved = sessionStorage.getItem(CHECKOUT_KEY); } catch (error) {}
+  const resume = text => saved ? statusLink(saved, text) : "Message us on Discord for your booking link.";
+  const parts = {
+    paid: [`Thanks, your payment went through. Your coach will message you on Discord to set a time, usually ${responseTime}.`],
+    processing: ["Your payment is still processing. We’ll message you on Discord when it clears."],
+    cancelled: ["You haven’t been charged, and your booking details are saved. ", resume("Finish booking")],
+    error: ["We couldn’t open the next step, but your booking details are saved. ", resume("Try again")],
+    unavailable: ["This booking link is no longer active. Message us on Discord and we’ll sort it out."],
+  }[state];
+  if (!parts) return;
+  const message = document.getElementById("coaching-booking-return");
+  message.classList.toggle("needs-action", !["paid", "processing"].includes(state));
+  message.replaceChildren(...parts);
+  message.hidden = false;
+  // The details are already saved. Reloading the page brings the form back.
+  form.hidden = document.querySelector(".coaching-intake-step").hidden = state !== "unavailable";
+  url.searchParams.delete("booking");
+  history.replaceState(null, "", url);
+}
 
 function setupCoachingIntake(site, overwatch, catalog) {
   const form = document.getElementById("coaching-intake-form");
@@ -133,16 +165,33 @@ function setupCoachingIntake(site, overwatch, catalog) {
     name: "Your name", discord: "Your Discord username", game: "A game", rank: "Your current rank",
     packageId: "A coaching package", otherGame: "Your game name", coachingFocus: "A coaching focus",
     role: "Your role or heroes", service: "A coaching format", availability: "Your availability and time zone",
-    vodUrl: "A complete VOD or replay URL", goals: "Your coaching goals", consent: "Your agreement to the policies",
+    vodUrl: "A complete VOD or replay URL", goals: "What you want to improve", consent: "Your agreement to the policies",
   };
   let currentStep = 0;
   form.classList.add("is-enhanced");
+  showBookingReturn(form, responseTime);
+
+  function showNextStep() {
+    const item = choices.find(option => option.id === packagePicker.value);
+    const charge = item && oneTimeCharge(item);
+    const payNow = charge && window.CoachingPages?.takesPayments();
+    const note = document.getElementById("coaching-payment-note");
+    note.hidden = !item;
+    note.textContent = payNow ? `Next you’ll pay ${usd(charge.unitAmount * charge.minimum)}` +
+      (charge.minimum > 1 ? ` for ${charge.minimum} sessions` : "") + " on Stripe’s secure checkout, then set a time with your coach."
+      : charge ? `We’ll confirm your booking on Discord ${responseTime}.`
+      : `This session doesn’t have a set price. We’ll confirm the price with you on Discord ${responseTime}.`;
+    button.textContent = payNow ? "Continue to payment" : charge ? "Request booking" : "Send request";
+    // A coach can't price a custom session without knowing what it's for.
+    form.elements.goals.required = !charge;
+    document.getElementById("coaching-goals-optional").hidden = !charge;
+  }
 
   function showStep(index, moveFocus = true) {
     currentStep = Math.max(0, Math.min(index, panels.length - 1));
     panels.forEach((panel, panelIndex) => { panel.hidden = panelIndex !== currentStep; });
     if (stepNumber) stepNumber.textContent = `${currentStep + 1} / ${panels.length}`;
-    if (stepLabel) stepLabel.textContent = currentStep ? "Goals" : "Player details";
+    if (stepLabel) stepLabel.textContent = currentStep ? "Your details" : "Your session";
     if (progress) progress.style.width = `${((currentStep + 1) / panels.length) * 100}%`;
     if (currentStep === 1) {
       document.getElementById("coaching-summary").textContent = [
@@ -151,6 +200,7 @@ function setupCoachingIntake(site, overwatch, catalog) {
         coach.value && coach.selectedOptions[0].text.split(" · ")[0],
         packagePicker.selectedOptions[0]?.text, packagePrice.textContent
       ].filter(Boolean).join(" · ");
+      showNextStep();
     }
     if (moveFocus) {
       panels[currentStep].querySelector("input, select, textarea")?.focus({ preventScroll: true });
@@ -396,7 +446,7 @@ function setupCoachingIntake(site, overwatch, catalog) {
     button.textContent = "Sending…";
     status.className = "coaching-intake-status";
     status.setAttribute("role", "status");
-    status.textContent = "Saving your application…";
+    status.textContent = "Saving your booking…";
 
     try {
       const formData = new FormData(form);
@@ -421,7 +471,7 @@ function setupCoachingIntake(site, overwatch, catalog) {
         form.dispatchEvent(new Event("coach-unavailable"));
         return;
       }
-      if (!response.ok || result.ok !== true) throw new Error(result.error || "Your application could not be sent right now.");
+      if (!response.ok || result.ok !== true) throw new Error(result.error || "Your booking could not be sent right now.");
       form.reset();
       active = null;
       for (const draft of drafts.values()) {
@@ -432,27 +482,32 @@ function setupCoachingIntake(site, overwatch, catalog) {
       showStep(0, false);
       status.className = "coaching-intake-status success";
       status.setAttribute("role", "status");
+      if (result.checkoutUrl) {
+        try { sessionStorage.setItem(CHECKOUT_KEY, result.checkoutUrl); } catch (error) {}
+        status.replaceChildren("Taking you to payment… ", statusLink(result.checkoutUrl, "Open the payment page"));
+        status.focus();
+        window.location.assign(result.checkoutUrl);
+        return;
+      }
       if (result.bookingUrl) {
-        const link = document.createElement("a");
-        link.href = result.bookingUrl;
-        link.textContent = `Open ${result.bookingCoach}’s calendar`;
-        status.replaceChildren("Application received. Taking you to pick a time… ", link);
+        status.replaceChildren("Request received. Taking you to pick a time… ",
+          statusLink(result.bookingUrl, `Open ${result.bookingCoach}’s calendar`));
         status.focus();
         window.location.assign(result.bookingUrl);
         return;
       }
       status.textContent = result.delivered === false
-        ? "Your application is saved. We couldn’t confirm the Discord alert, but our coaches can see your application. You don’t need to submit it again."
-        : `Application received. The HONE team will usually contact you on Discord ${responseTime}.`;
+        ? "Your request is saved. We couldn’t confirm the Discord alert, but our coaches can see it. You don’t need to send it again."
+        : `Request received. The HONE team will usually contact you on Discord ${responseTime}.`;
       status.focus();
     } catch (error) {
       status.className = "coaching-intake-status error";
       status.setAttribute("role", "alert");
-      status.textContent = error.message || "Your application could not be sent right now.";
+      status.textContent = error.message || "Your booking could not be sent right now.";
       status.focus();
     } finally {
       button.disabled = false;
-      button.textContent = "Send Application";
+      showNextStep();
     }
   });
 }

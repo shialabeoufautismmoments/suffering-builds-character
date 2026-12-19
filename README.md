@@ -884,9 +884,46 @@ converted. Linked sessions use the existing Discord reminders.
 API keys are kept in the private `hone-cal-connections` blob store. They are
 never sent back to HQ or included in backups.
 
-### Discord coaching applications
+### Booking and payments (Stripe)
 
-The homepage form saves each application in **Coach HQ → Leads** before
+A player picks a session on the homepage form and goes to `/api/book?lead=<id>`.
+That one link opens Stripe Checkout until the session is paid, then opens the
+coach's Cal.com calendar. If the coach has no calendar link, the player is told
+the coach will message them on Discord.
+
+- **What can be booked:** individual and duo sessions whose price is written
+  exactly like `$20 USD`, `$25 USD/Session` or
+  `$25 USD/Session (2 Session Minimum)`. Any other price stays a request, so
+  changing a price in the owner panel changes what Stripe charges.
+- **Teams:** the Pro and Elite buttons are Stripe Payment Links. Paste a new one
+  into **Team Coaching → CTA URL** to change it.
+- **Custom quotes:** send an invoice from the Stripe Dashboard.
+- **Status:** `/api/stripe-webhook` keeps the paid, refunded or disputed status
+  on the lead in Coach HQ and posts to the private Discord channel. Coach HQ
+  can't mark a website payment as paid.
+- **Refunds:** refund in the Stripe Dashboard. Coach HQ updates itself.
+
+Setup: in Netlify's environment variables, add `STRIPE_SECRET_KEY` and
+`STRIPE_WEBHOOK_SECRET` with Functions access, then redeploy. Use sandbox values
+for Deploy Previews and live values for Production. Until both are set, the form
+saves every booking as a request. The live site ignores a sandbox key, and
+previews ignore a live one. Use a restricted key with Checkout Sessions set
+to Write, and PaymentIntents and Charges set to Read. If Stripe needs another
+permission, the `book` function log names it.
+
+Send these events to `/api/stripe-webhook`: `checkout.session.completed`,
+`checkout.session.async_payment_succeeded`,
+`checkout.session.async_payment_failed`, `checkout.session.expired`,
+`charge.refunded`, `refund.failed`, `charge.dispute.created`, `invoice.paid`,
+`invoice.payment_failed` and `customer.subscription.deleted`.
+
+Tax is off. After registering for sales tax and adding the registration in
+Stripe, set `STRIPE_AUTOMATIC_TAX=true` and turn on automatic tax on the team
+Payment Links. Prices are set to have tax added on top.
+
+### Discord booking alerts
+
+The homepage form saves each booking or request in **Coach HQ → Leads** before
 `netlify/functions/coaching-intake.mjs` alerts Discord. In **Netlify → Project
 configuration → Environment variables**, give the following settings access
 to Functions in production and redeploy after making changes.
@@ -899,7 +936,7 @@ to Functions in production and redeploy after making changes.
   channel's webhook URL. If both methods are configured, the function tries
   the webhook first and uses the bot if Discord rejects the webhook request.
 
-If a notification fails, check **Coach HQ → Leads** for the application and
+If a notification fails, check **Coach HQ → Leads** for the booking and
 the Netlify `coaching-intake` logs for the failure. Previously saved forms
 are never automatically reposted. Keep webhook URLs and bot tokens private.
 

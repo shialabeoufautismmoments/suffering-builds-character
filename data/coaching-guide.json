@@ -1,10 +1,10 @@
 {
   "eyebrow": "CHOOSE YOUR COACHING PATH",
-  "intro": "Choose mechanics, gamesense or both for any game. Request a coach or let our team match you based on your goals and availability.",
+  "intro": "Choose mechanics, gamesense or both for any game. Book a session with a listed price right away, or send a request and let our team match you.",
   "services": [
     {
       "enabled": true,
-      "ctaLabel": "Apply for tank coaching",
+      "ctaLabel": "Book tank coaching",
       "bestFor": "Tank players who struggle to climb.",
       "price": "$20 USD",
       "name": "Overwatch Tank Coaching",
@@ -19,7 +19,7 @@
     },
     {
       "enabled": true,
-      "ctaLabel": "Apply for gamesense",
+      "ctaLabel": "Book gamesense",
       "bestFor": "Players wanting to improve their gamesense in Deadlock with coach Eff0rt.",
       "price": "$15 USD",
       "name": "Deadlock Gamesense Coaching",
@@ -35,7 +35,7 @@
     },
     {
       "enabled": true,
-      "ctaLabel": "Apply for Duo Coaching",
+      "ctaLabel": "Book Duo Coaching",
       "bestFor": "Overwatch players who want two coaches to review both mechanics and gamesense.",
       "sourceName": "Overwatch Mechanics + Gamesense Duo",
       "price": "$25 USD/Session (2 Session Minimum)",
@@ -86,8 +86,8 @@
       "enabled": true
     },
     {
-      "question": "What happens after I apply?",
-      "answer": "If you choose a coach who takes online bookings, their calendar opens so you can pick a time right away. Otherwise, the coaching team reviews your application and usually contacts you on Discord within 2 business days to confirm fit, availability, and the next step.",
+      "question": "What happens after I book?",
+      "answer": "You pay on Stripe’s secure checkout, then pick a time on your coach’s calendar. If your coach doesn’t take online bookings, they’ll message you on Discord to set a time. If a session has no listed price, send a request and we’ll reply on Discord, usually within 2 business days.",
       "enabled": true
     },
     {
@@ -96,8 +96,8 @@
       "enabled": true
     },
     {
-      "question": "Do I need a VOD before applying?",
-      "answer": "No. A VOD or replay link helps the team understand your current play, but it is optional at the application stage.",
+      "question": "Do I need a VOD before booking?",
+      "answer": "No. A VOD or replay link helps your coach understand your current play, but it is optional when you book.",
       "enabled": true
     },
     {
@@ -117,7 +117,7 @@
     }
   ],
   "closingHeading": "Still not sure which option fits?",
-  "closingText": "Submit one application and describe what you want to improve. The coaching team will recommend the most useful path instead of pushing you into the largest package.",
+  "closingText": "Choose “Help me choose” on the booking form and describe what you want to improve. The coaching team will recommend the most useful path instead of pushing you into the largest package.",
   "closingLabel": "Find My Coaching Fit",
   "closingUrl": "index.html#coaching-intake"
 }

@@ -118,7 +118,7 @@
     {
       "secondCoachId": "ash",
       "enabled": true,
-      "ctaLabel": "Apply for Duo Coaching",
+      "ctaLabel": "Book Duo Coaching",
       "firstCoachId": "psev",
       "price": "$25 USD/Session (2 Session Minimum)",
       "name": "Overwatch Mechanics + Gamesense Duo",

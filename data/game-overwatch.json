@@ -13,7 +13,7 @@
     }
   ],
   "availabilityTitle": "Coach availability",
-  "followUp": "Share your time zone and preferred hours in the application. We’ll follow up on Discord {responseTime}.",
+  "followUp": "Book a session, then set a time with your coach. If you need something without a listed price, send a request and we’ll reply on Discord {responseTime}.",
   "bringTitle": "What to bring",
   "bring": "Your hero pool, current rank and 2 matches; one where it felt easy, and one where it felt hard.",
   "practiceTitle": "Still struggling?",

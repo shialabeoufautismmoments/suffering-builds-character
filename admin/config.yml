@@ -69,9 +69,9 @@ collections:
               - { label: "Package Name", name: "name", widget: "string", hint: "e.g. Mechanics + Macro Duo" }
               - { label: "Tagline", name: "tagline", widget: "string", required: false, hint: "One-line explanation of why these coaches work well together." }
               - { label: "Description", name: "description", widget: "text", required: false, hint: "What clients receive from this combined coaching approach." }
-              - { label: "Price", name: "price", widget: "string", required: false, hint: "e.g. $180/mo or Custom plan. Leave blank if pricing is discussed after applying." }
+              - { label: "Price", name: "price", widget: "string", required: false, hint: "e.g. $180/mo or Custom plan. Write it exactly like $20 USD or $25 USD/Session (2 Session Minimum) to let people book and pay online. Leave blank to take requests instead." }
               - { label: "Features", name: "features", widget: "text", required: false, hint: "One benefit per line, such as mechanics review, macro review, and coordinated feedback." }
-              - { label: "CTA Label", name: "ctaLabel", widget: "string", required: false, default: "Apply for Duo Coaching", hint: "Text on the single package button." }
+              - { label: "CTA Label", name: "ctaLabel", widget: "string", required: false, default: "Book Duo Coaching", hint: "Text on the single package button." }
               - { label: "CTA URL", name: "ctaUrl", widget: "string", required: false, hint: "Use a Cal.com collective-event URL, or leave blank to send visitors to the coaching-match form." }
               - { label: "Feature on Homepage?", name: "featured", widget: "boolean", default: false, hint: "Shows this duo in the homepage proof and conversion section." }
               - { label: "Enabled", name: "enabled", widget: "boolean", default: true, hint: "Uncheck to hide this duo package without deleting it." }
@@ -281,10 +281,10 @@ collections:
                 required: false
                 hint: "Search for one or more coaches. Leave empty for any coach. Coach HQ openings and coaching focus still apply."
               - { label: "Games", name: "games", widget: "select", multiple: true, required: false, options: ["Overwatch", "Deadlock", "Valorant", "Apex Legends", "Aim training"], hint: "Leave both game fields blank for all games." }
-              - { label: "Additional games", name: "additionalGames", widget: "string", required: false, hint: "Enter other game names separated by commas. Matches the game name typed in the application." }
-              - { label: "Coaching focuses", name: "focuses", widget: "select", multiple: true, required: false, options: ["Mechanics", "Gamesense", "Both"], hint: "Choose each application option that qualifies. Both means a combined session. Leave blank for all focuses." }
+              - { label: "Additional games", name: "additionalGames", widget: "string", required: false, hint: "Enter other game names separated by commas. Matches the game name typed in the booking form." }
+              - { label: "Coaching focuses", name: "focuses", widget: "select", multiple: true, required: false, options: ["Mechanics", "Gamesense", "Both"], hint: "Choose each focus on the booking form that qualifies. Both means a combined session. Leave blank for all focuses." }
               - { label: "Name", name: "name", widget: "string", hint: "e.g. Single Session, 5-Session Pack, Monthly Unlimited" }
-              - { label: "Price", name: "price", widget: "string", hint: "e.g. $30, $135 (5 sessions), $400/mo" }
+              - { label: "Price", name: "price", widget: "string", hint: "Write it exactly like $20 USD or $25 USD/Session (2 Session Minimum) to let people book and pay online. Any other price takes requests instead." }
               - { label: "Tagline", name: "tagline", widget: "string", required: false, hint: "Optional one-line pitch shown under the price." }
               - { label: "Features", name: "features", widget: "text", required: false, hint: "One per line — shown as a checklist, e.g. \"1 VOD review\" then \"Discord Q&A access\" on the next line." }
               - { label: "Featured?", name: "featured", widget: "boolean", default: false, hint: "Highlights this tier as the recommended option." }
@@ -322,7 +322,7 @@ collections:
             name: "services"
             widget: "list"
             summary: "{{fields.name}} — {{fields.price}}"
-            hint: "Add a Manual package to publish it on the comparison page and application. Select its format, coaches, games and focuses below. Edit linked team prices under Team Coaching and duo prices under Members."
+            hint: "Add a Manual package to publish it on the comparison page and booking form. Select its format, coaches, games and focuses below. Edit linked team prices under Team Coaching and duo prices under Members."
             fields:
               - { label: "ID", name: "id", widget: "string", pattern: ["^[a-z0-9_-]+$", "Use lowercase letters, numbers, underscores or hyphens."], hint: "Give each package a unique permanent ID such as tank-review." }
               - label: "Live Offer Source"
@@ -334,7 +334,7 @@ collections:
               - { label: "Live Offer Name", name: "sourceName", widget: "string", required: false, hint: "Exact package name to pull from, e.g. Mechanics + Macro Duo or Pro Package. Leave blank for a Manual option." }
               - { label: "Name", name: "name", widget: "string" }
               - { label: "Best For", name: "bestFor", widget: "text", required: false }
-              - { label: "Package price", name: "price", widget: "string", required: false, hint: "Include currency and session length or billing period. Blank shows Price on request. Linked offers use their source price." }
+              - { label: "Package price", name: "price", widget: "string", required: false, hint: "Write it exactly like $20 USD or $25 USD/Session (2 Session Minimum) to let people book and pay online. Any other price takes requests instead. Blank shows Price on request. Linked offers use their source price." }
               - { label: "Application format", name: "applicationFormat", widget: "select", options: ["Individual coaching", "Monthly development plan", "Team coaching"], default: "Individual coaching", required: false, hint: "For Manual packages. Linked team and duo offers use their original settings." }
               - label: "Assigned coaches"
                 name: "coachIds"
@@ -348,13 +348,13 @@ collections:
                 required: false
                 hint: "Search for one or more coaches. Leave empty for any coach. Coach HQ openings and coaching focus still apply."
               - { label: "Games", name: "games", widget: "select", multiple: true, required: false, options: ["Overwatch", "Deadlock", "Valorant", "Apex Legends", "Aim training"], hint: "Leave both game fields blank for all games." }
-              - { label: "Additional games", name: "additionalGames", widget: "string", required: false, hint: "Enter other game names separated by commas. Matches the game name typed in the application." }
-              - { label: "Coaching focuses", name: "focuses", widget: "select", multiple: true, required: false, options: ["Mechanics", "Gamesense", "Both"], hint: "Choose each application option that qualifies. Both means a combined session. Leave blank for all focuses." }
+              - { label: "Additional games", name: "additionalGames", widget: "string", required: false, hint: "Enter other game names separated by commas. Matches the game name typed in the booking form." }
+              - { label: "Coaching focuses", name: "focuses", widget: "select", multiple: true, required: false, options: ["Mechanics", "Gamesense", "Both"], hint: "Choose each focus on the booking form that qualifies. Both means a combined session. Leave blank for all focuses." }
               - { label: "Format description", name: "format", widget: "string", required: false, hint: "e.g. One player, two coordinated coaches." }
               - { label: "Support", name: "support", widget: "text", required: false, hint: "Short description of the help included." }
               - { label: "Fallback Features", name: "features", widget: "text", required: false, hint: "One per line. Live Duo/Team sources use the current offer features instead." }
               - { label: "Button Label", name: "ctaLabel", widget: "string", required: false }
-              - { label: "Button URL", name: "ctaUrl", widget: "string", required: false, hint: "Leave blank for an automatic Apply link. Manual package assignments control the application." }
+              - { label: "Button URL", name: "ctaUrl", widget: "string", required: false, hint: "Leave blank for an automatic booking link. Manual package assignments control the booking form." }
               - { label: "Recommended?", name: "featured", widget: "boolean", default: false }
               - { label: "Enabled", name: "enabled", widget: "boolean", default: true }
           - label: "Frequently Asked Questions"
@@ -439,8 +439,8 @@ collections:
                 required: false
                 hint: "Search for one or more coaches. Leave empty for any coach. Coach HQ openings and coaching focus still apply."
               - { label: "Games", name: "games", widget: "select", multiple: true, required: false, options: ["Overwatch", "Deadlock", "Valorant", "Apex Legends", "Aim training"], hint: "Leave both game fields blank for all games." }
-              - { label: "Additional games", name: "additionalGames", widget: "string", required: false, hint: "Enter other game names separated by commas. Matches the game name typed in the application." }
-              - { label: "Coaching focuses", name: "focuses", widget: "select", multiple: true, required: false, options: ["Mechanics", "Gamesense", "Both"], hint: "Choose each application option that qualifies. Both means a combined session. Leave blank for all focuses." }
+              - { label: "Additional games", name: "additionalGames", widget: "string", required: false, hint: "Enter other game names separated by commas. Matches the game name typed in the booking form." }
+              - { label: "Coaching focuses", name: "focuses", widget: "select", multiple: true, required: false, options: ["Mechanics", "Gamesense", "Both"], hint: "Choose each focus on the booking form that qualifies. Both means a combined session. Leave blank for all focuses." }
               - { label: "Package Name", name: "name", widget: "string", hint: "e.g. Starter, Pro, Elite" }
               - { label: "Price", name: "price", widget: "string", hint: "e.g. \"$500/mo\" or \"Custom pricing\"" }
               - { label: "Tagline", name: "tagline", widget: "string", required: false, hint: "Short one-line pitch for this package." }
@@ -524,7 +524,7 @@ collections:
           - { label: "Primary Accent Color", name: "accentColor", widget: "color" }
           - { label: "Glow/Highlight Accent Color", name: "accentBright", widget: "color" }
           - { label: "Footer Note", name: "footerText", widget: "string", required: false, hint: "Optional extra line shown in the footer." }
-          - { label: "Coaching Reply Time", name: "coachingResponseTime", widget: "string", required: false, default: "within 2 business days", hint: "Shown beside and after the coaching application form, e.g. within 2 business days." }
+          - { label: "Coaching Reply Time", name: "coachingResponseTime", widget: "string", required: false, default: "within 2 business days", hint: "Shown beside and after the booking form, e.g. within 2 business days." }
           - { label: "Discord Server ID", name: "discordServerId", widget: "string", required: false, hint: "Shows a live Discord widget (member count, who's online) in the footer of every page. To find it: your Discord server → Server Settings → Widget → turn on \"Enable Server Widget\" → copy the Server ID shown there. Leave blank to hide the widget." }
           - label: "Navigation Menu"
             name: "navigation"
