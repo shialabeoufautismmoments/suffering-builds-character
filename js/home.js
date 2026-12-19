@@ -409,6 +409,15 @@ function setupCoachingIntake(site, overwatch, catalog) {
       showStep(0, false);
       status.className = "coaching-intake-status success";
       status.setAttribute("role", "status");
+      if (result.bookingUrl) {
+        const link = document.createElement("a");
+        link.href = result.bookingUrl;
+        link.textContent = `Open ${result.bookingCoach}’s calendar`;
+        status.replaceChildren("Application received. Taking you to pick a time… ", link);
+        status.focus();
+        window.location.assign(result.bookingUrl);
+        return;
+      }
       status.textContent = result.delivered === false
         ? "Your application is saved. We couldn’t confirm the Discord alert, but our coaches can see your application. You don’t need to submit it again."
         : `Application received. The HONE team will usually contact you on Discord ${responseTime}.`;

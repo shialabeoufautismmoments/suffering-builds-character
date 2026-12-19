@@ -9,6 +9,18 @@ Business.money = (n) => '$' + UI.fmtNumber(Math.round((+n || 0) * 100) / 100);
 Business.clientRemaining = function (c) {
   return (c.packages || []).reduce((s, p) => s + Math.max(0, (+p.total || 0) - (+p.used || 0)), 0);
 };
+// Synced sessions carry an exact start, so coaches in other time zones also see their own time.
+Business.localTime = function (s) {
+  if (!s.startAt) return '';
+  const d = new Date(s.startAt);
+  const pad = n => String(n).padStart(2, '0');
+  const local = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return local === `${s.date} ${s.time}` ? '' : `${local.startsWith(s.date) ? '' : UI.fmtDate(local.slice(0, 10)) + ' '}${local.slice(11)} your time`;
+};
+Business.when = function (s) {
+  const local = Business.localTime(s);
+  return `${UI.fmtDate(s.date)}${s.time ? ' - ' + s.time : ''}${local ? ` (${local})` : ''}`;
+};
 Business.nextSession = function (clientId) {
   const today = UI.today();
   return (DB.scheduled || []).filter(s => s.clientId === clientId && !s.done && s.date >= today)
@@ -38,7 +50,7 @@ UI.renderers.business = function (el) {
   const remaining = activeClients().reduce((s, c) => s + Business.clientRemaining(c), 0);
 
   const today = UI.today();
-  const sched = (DB.scheduled || []).slice().sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+  const sched = (DB.scheduled || []).filter(s => !s.hidden).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
   const upcoming = sched.filter(s => !s.done && s.date >= today && !clientIsArchived(getClient(s.clientId)));
   const past = sched.filter(s => s.done || s.date < today).reverse();
   const c = activeClient();
@@ -46,9 +58,11 @@ UI.renderers.business = function (el) {
   const schedRow = (s) => {
     const cl = getClient(s.clientId);
     const isToday = s.date === today && !s.done;
-    const who = cl ? UI.escape(cl.name) : (s.source === 'cal' ? '<span class="muted">Cal.com booking</span>' : '-');
+    const who = cl ? UI.escape(cl.name) : (s.source === 'cal' ? `<span class="muted">${UI.escape(s.guestName || 'Cal.com booking')}</span>` : '-');
+    const coach = s.source === 'cal' && (DB.coaches || []).find(item => item.id === s.coachId);
+    const detail = [Business.localTime(s), coach && coach.name].filter(Boolean).join(' · ');
     return `<tr style="${isToday ? 'background:var(--accent-soft)' : s.done || s.date < today ? 'opacity:.55' : ''}">
-      <td class="muted" style="white-space:nowrap">${UI.fmtDate(s.date)}${s.time ? ' - ' + UI.escape(s.time) : ''}${s.source === 'cal' ? ' <span class="tag" style="padding:0 .35rem" title="Synced from Cal.com">📅</span>' : ''}${isToday ? ' <span class="tag accent" style="padding:0 .4rem">TODAY</span>' : ''}</td>
+      <td class="muted" style="white-space:nowrap">${UI.fmtDate(s.date)}${s.time ? ' - ' + UI.escape(s.time) : ''}${s.source === 'cal' ? ' <span class="tag" style="padding:0 .35rem" title="Synced from Cal.com">📅</span>' : ''}${s.cancelled ? ' <span class="tag" style="padding:0 .35rem">CANCELLED</span>' : ''}${isToday ? ' <span class="tag accent" style="padding:0 .4rem">TODAY</span>' : ''}${detail ? `<br><small>${UI.escape(detail)}</small>` : ''}</td>
       <td><b>${who}</b></td>
       <td class="muted">${UI.escape(s.notes || '')}</td>
       <td style="white-space:nowrap;text-align:right">
@@ -124,10 +138,10 @@ Business.calendarHtml = function () {
   for (let i = 0; i < firstDay; i++) cells += '<div class="cal-cell empty"></div>';
   for (let d = 1; d <= days; d++) {
     const ds = `${year}-${pad(month + 1)}-${pad(d)}`;
-    const evs = (DB.scheduled || []).filter(s => s.date === ds && (s.done || s.date < today || !clientIsArchived(getClient(s.clientId)))).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+    const evs = (DB.scheduled || []).filter(s => s.date === ds && !s.hidden && !s.cancelled && (s.done || s.date < today || !clientIsArchived(getClient(s.clientId)))).sort((a, b) => (a.time || '').localeCompare(b.time || ''));
     cells += `<div class="cal-cell ${ds === today ? 'today' : ''}" ondblclick="Business.scheduleEdit('','${ds}')">
       <div class="cal-day">${d}</div>
-      ${evs.map(s => { const cl = getClient(s.clientId); const label = cl ? cl.name : (s.source === 'cal' ? '📅 Cal.com' : '-'); return `<div class="cal-ev ${s.done ? 'done' : ''}" onclick="event.stopPropagation();Business.scheduleEdit('${s.id}')" title="${UI.escape((cl ? cl.name : '') + ' ' + (s.time || '') + ' ' + (s.notes || ''))}">${s.time ? UI.escape(s.time) + ' ' : ''}${UI.escape(label)}</div>`; }).join('')}
+      ${evs.map(s => { const cl = getClient(s.clientId); const label = cl ? cl.name : (s.source === 'cal' ? '📅 ' + (s.guestName || 'Cal.com') : '-'); return `<div class="cal-ev ${s.done ? 'done' : ''}" onclick="event.stopPropagation();Business.scheduleEdit('${s.id}')" title="${UI.escape((cl ? cl.name : '') + ' ' + (s.time || '') + ' ' + (s.notes || ''))}">${s.time ? UI.escape(s.time) + ' ' : ''}${UI.escape(label)}</div>`; }).join('')}
     </div>`;
   }
   return `<div class="flex between center mb">
@@ -145,16 +159,17 @@ Business.scheduleEdit = function (id, presetDate) {
   const s = id ? DB.scheduled.find(x => x.id === id) : null;
   const f = (k, d = '') => UI.escape(s ? (s[k] ?? d) : d);
   const roster = selectableClients(s && s.clientId);
-  if (!roster.length) { UI.toast('Add or restore an active client first.', 'bad'); return; }
+  if (!roster.length && !s) { UI.toast('Add or restore an active client first.', 'bad'); return; }
   const selected = s ? s.clientId : (roster.some(c => c.id === DB.activeClientId) ? DB.activeClientId : roster[0].id);
   UI.modal(`
     <div class="modal-head"><h2>${s ? 'Edit' : 'Schedule'} Session</h2><button class="close-x" onclick="UI.closeModal()">&times;</button></div>
-    <label class="field"><span>Client</span><select id="sc-client">${roster.map(c => `<option value="${c.id}" ${selected === c.id ? 'selected' : ''}>${UI.escape(c.name)}${clientIsArchived(c) ? ' (archived)' : ''}</option>`).join('')}</select></label>
+    <label class="field"><span>Client</span><select id="sc-client">${s && !s.clientId ? '<option value="">Not linked to a client</option>' : ''}${roster.map(c => `<option value="${c.id}" ${selected === c.id ? 'selected' : ''}>${UI.escape(c.name)}${clientIsArchived(c) ? ' (archived)' : ''}</option>`).join('')}</select></label>
     <div class="row">
-      <label class="field"><span>Date</span><input id="sc-date" type="date" value="${s ? UI.escape(s.date) : (presetDate || UI.today())}"></label>
-      <label class="field"><span>Time</span><input id="sc-time" type="time" value="${f('time')}"></label>
+      <label class="field"><span>Date</span><input id="sc-date" type="date" value="${s ? UI.escape(s.date) : (presetDate || UI.today())}" ${s && s.calUid ? 'disabled' : ''}></label>
+      <label class="field"><span>Time</span><input id="sc-time" type="time" value="${f('time')}" ${s && s.calUid ? 'disabled' : ''}></label>
       ${s ? '' : '<label class="field"><span>Repeat weekly (x weeks)</span><input id="sc-repeat" type="number" value="1" min="1"></label>'}
     </div>
+    ${s && s.calUid ? `<p class="muted mb" style="font-size:.8rem">Booked in Cal.com${s.guestName ? ' by ' + UI.escape(s.guestName) : ''}. Reschedule or cancel it there and this session will update.</p>` : ''}
     <section class="card mb" data-client-availability></section>
     <label class="field"><span>Notes</span><textarea id="sc-notes" placeholder="Focus for the session...">${f('notes')}</textarea></label>
     <div class="modal-foot"><button class="btn btn-ghost" onclick="UI.closeModal()">Cancel</button>
@@ -184,6 +199,14 @@ Business.scheduleSave = function (id) {
 Business.toggleDone = function (id) { const s = DB.scheduled.find(x => x.id === id); s.done = !s.done; s.updatedAt = new Date().toISOString(); saveDB(); UI.refresh(); };
 Business.scheduleRemove = function (id) {
   const s = DB.scheduled.find(x => x.id === id);
+  if (s && s.calUid) {
+    // Keep a hidden record, or the next sync would add the booking again.
+    UI.confirm('Remove this session from Coach HQ? The booking stays active in Cal.com until you cancel it there.', () => {
+      Object.assign(DB.scheduled.find(x => x.id === id), { done: true, cancelled: true, hidden: true, updatedAt: new Date().toISOString() });
+      saveDB(); UI.refresh();
+    }, { yes: 'Remove from HQ' });
+    return;
+  }
   if (s && s.recurId && DB.scheduled.filter(x => x.recurId === s.recurId).length > 1) {
     UI.confirm('Delete just this session, or the whole repeating series?', () => {
       DB.scheduled = DB.scheduled.filter(x => x.recurId !== s.recurId); saveDB(); UI.refresh();

@@ -139,6 +139,7 @@ Waitlist.card = function (lead) {
   const coachOptions = [`<option value="">Unassigned</option>`, ...(DB.coaches || []).map(coach =>
     `<option value="${UI.escape(coach.id)}" ${coach.id === lead.assignedCoachId ? 'selected' : ''}>${UI.escape(coach.name)}</option>`
   )].join('');
+  const booking = (DB.scheduled || []).find(session => session.leadId === lead.id && !session.done);
   const submitted = lead.createdAt ? UI.fmtDate(lead.createdAt.slice(0, 10)) : (lead.contactDate ? UI.fmtDate(lead.contactDate) : 'Unknown');
   return `<article class="lead-card ${Waitlist.focusId === lead.id ? 'focused' : ''}" data-lead-id="${id}">
     <div class="lead-card-main">
@@ -146,6 +147,7 @@ Waitlist.card = function (lead) {
       <p class="lead-goals">${UI.escape(lead.goals || lead.internalNotes || 'No coaching goals recorded.')}</p>
       <div class="lead-meta">
         <span>Submitted ${submitted}</span>
+        ${booking ? `<span>Session booked: ${UI.escape(Business.when(booking))}</span>` : ''}
         ${lead.coachingFocus ? `<span>Coaching focus: ${UI.escape(Waitlist.focusLabel(lead))}</span>` : ''}
         ${lead.preferredCoachName ? `<span>Preferred coach: ${UI.escape(lead.preferredCoachName)}</span>` : ''}
         ${lead.packageName ? `<span>${UI.escape(lead.packageName)} · ${UI.escape(lead.packagePrice)}</span>` : ''}
@@ -281,7 +283,7 @@ Waitlist.convert = function (id) {
       dpi: '', sens: '', cm360: '',
       notes: [lead.packageName && [lead.packageName, lead.packagePrice].join(" · "), lead.coachingFocus && `Coaching focus: ${Waitlist.focusLabel(lead)}`, lead.internalNotes || lead.goals].filter(Boolean).join('\n'),
       goals: lead.goals ? [{ id: uid(), text: lead.goals, done: false, createdAt: new Date().toISOString() }] : [], heroes: [], prs: {}, activity: {},
-      referralCode: '', createdAt: new Date().toISOString(),
+      referralCode: '', leadId: id, createdAt: new Date().toISOString(),
     };
     if (Mechanics.catalogFor(client)) {
       // The application stores the selected names in the existing role / heroes field.
@@ -290,6 +292,8 @@ Waitlist.convert = function (id) {
     }
     if (typeof Referrals !== 'undefined') client.referralCode = Referrals.codeCandidate(client);
     DB.clients.push(client);
+    (DB.scheduled || []).filter(session => session.leadId === id && !session.clientId)
+      .forEach(session => Object.assign(session, { clientId: client.id, updatedAt: client.createdAt }));
     if (typeof Referrals !== 'undefined') Referrals.recordConversion(lead, client);
     DB.activeClientId = client.id;
     saveDB();

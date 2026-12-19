@@ -197,7 +197,14 @@ function feedbackSessions() { return sessions().filter(session => Number(session
 function pendingFeedback() { return feedbackSessions().filter(session => !feedbackFor(session.id)); }
 function sessionRequests() { return client().sessionRequests || []; }
 function clientNotes() { return client().clientNotes || []; }
-function scheduled() { return (State.data && State.data.scheduled) || []; }
+// Online bookings carry an exact start. Show those in the player's own time zone.
+function scheduled() {
+  return ((State.data && State.data.scheduled) || []).map(s => {
+    if (!s.startAt) return s;
+    const d = new Date(s.startAt), p = n => String(n).padStart(2, '0');
+    return { ...s, date: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, time: `${p(d.getHours())}:${p(d.getMinutes())}` };
+  });
+}
 function packages() { return client().packages || []; }
 function nextSession() {
   return scheduled().slice().filter(s => s.date >= today())

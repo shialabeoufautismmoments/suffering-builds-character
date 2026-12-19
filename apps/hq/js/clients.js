@@ -402,7 +402,7 @@ Clients.edit = function (id) {
     </div>
     <label class="field"><span>Coaching notes / goals (free text)</span><textarea id="c-notes" placeholder="Background, focus areas, weaknesses...">${f('notes')}</textarea></label>
     <label class="field"><span>Discord webhook URL (optional -enables one-click posting)</span><input id="c-webhook" value="${f('webhook')}" placeholder="https://discord.com/api/webhooks/..."></label>
-    <label class="field"><span>Cal.com booking link override (optional -defaults to your global link)</span><input id="c-calLink" value="${f('calLink')}" placeholder="e.g. your-name/overwatch-coaching"></label>
+    <label class="field"><span>Cal.com booking link override (optional -defaults to their coach's link)</span><input id="c-calLink" value="${f('calLink')}" placeholder="e.g. your-name/overwatch-coaching"></label>
     <div class="modal-foot">
       <button class="btn btn-ghost" onclick="UI.closeModal()">Cancel</button>
       <button class="btn btn-primary" onclick="Clients.save('${id || ''}')">${c ? 'Save' : 'Create'}</button>
@@ -602,7 +602,7 @@ UI.renderers.dashboard = function (el) {
         <div class="sub">${[c.game, c.rank, c.cm360 && c.cm360 + ' cm/360', c.discord && '💬 ' + c.discord].filter(Boolean).map(UI.escape).join(' - ') || 'No profile details'}</div></div>
       </div>
       <div class="flex gap-sm">
-        ${!archived && typeof Cal !== 'undefined' && Cal.configured() ? `<button class="btn" onclick="Cal.embedModal('${c.id}')" title="Open this client's Cal.com booking page">📅 Booking</button>` : ''}
+        ${!archived && typeof Cal !== 'undefined' && Cal.configured(c) ? `<button class="btn" onclick="Cal.embedModal('${c.id}')" title="Open this client's Cal.com booking page">📅 Booking</button>` : ''}
         ${!archived ? `<button class="btn" onclick="Sessions.quickAssign('${c.id}')">+ Assign Homework</button>` : ''}
         <button class="btn" onclick="Clients.edit('${c.id}')">Edit Profile</button>
       </div>

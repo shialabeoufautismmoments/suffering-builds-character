@@ -104,7 +104,7 @@ function clientView(workspace, client) {
     updatedAt: item.updatedAt || ""
   }));
   const scheduled = (workspace.scheduled || []).filter(item => item.clientId === clientId && !item.done)
-    .map(item => ({ id: item.id, date: item.date || "", time: item.time || "", notes: item.notes || "" }));
+    .map(item => ({ id: item.id, date: item.date || "", time: item.time || "", startAt: item.startAt || "", notes: item.notes || "" }));
   const packages = (client.packages || []).map(p => ({
     name: p.name || "Package",
     total: num(p.total),

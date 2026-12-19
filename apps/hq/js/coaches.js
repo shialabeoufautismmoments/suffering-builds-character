@@ -21,7 +21,61 @@ Coaches.metrics = function (coach) {
   return { clients, sessions, upcoming, collected, outstanding };
 };
 
+/* -- Online booking ---------------------------------------------------------- */
+// Coaches that applicants can pick on the website: [{ id, name }].
+Coaches.publicCoaches = null;
+Coaches.loadBooking = async function () {
+  if (Coaches.publicCoaches || !Cal.isRemote()) return;
+  Coaches.publicCoaches = [];
+  try {
+    const [openings, status] = await Promise.all([window.api.coachingOpenings(), window.api.coachCalStatus()]);
+    Coaches.publicCoaches = openings.coaches;
+    Cal.connections = status.connections;
+    if (UI.currentView === 'coaches') UI.refresh();
+  } catch (error) {
+    Coaches.publicCoaches = null;
+    UI.toast(error.message || 'Could not load Cal.com status.', 'bad');
+  }
+};
+
+// Match by name until someone saves a choice, as the server does.
+Coaches.publicId = function (coach) {
+  if (!coach) return '';
+  if (coach.publicCoachId !== undefined) return coach.publicCoachId;
+  const name = String(coach.name || '').trim().toLowerCase();
+  return ((Coaches.publicCoaches || []).find(item => item.name.trim().toLowerCase() === name) || {}).id || '';
+};
+
+Coaches.connectionText = function (id) {
+  const connection = Cal.connections[id];
+  if (!connection) return 'Schedule sync is off. Add an API key to turn it on.';
+  if (connection.error) return connection.error;
+  return `Schedule synced${connection.account ? ` from ${connection.account}` : ''}${connection.syncedAt ? `, ${UI.fmtDateTime(connection.syncedAt)}` : ''}.`;
+};
+
+Coaches.bookingHtml = function (coach) {
+  if (!Cal.isRemote()) return '';
+  const form = (Coaches.publicCoaches || []).find(item => item.id === Coaches.publicId(coach));
+  const link = !coach.calLink ? 'No Cal.com link yet.'
+    : `${coach.calLink.replace('https://', '')} · ${form ? `Applicants who pick ${form.name} go here` : 'Not on the request form'}`;
+  return `<div class="coach-client-list"><span>Online booking</span>
+    <p>${UI.escape(link)}<br>${UI.escape(Coaches.connectionText(coach.id))}</p></div>`;
+};
+
+Coaches.disconnect = function (id) {
+  UI.confirm('Stop syncing this coach\'s Cal.com bookings? Sessions already in the schedule stay there.', async () => {
+    try {
+      await Cal.disconnect(id);
+      UI.toast('Cal.com disconnected.', 'good');
+      UI.refresh();
+    } catch (error) {
+      UI.toast(error.message || 'Could not disconnect Cal.com.', 'bad');
+    }
+  }, { yes: 'Disconnect' });
+};
+
 Coaches.render = function (el) {
+  Coaches.loadBooking();
   const coaches = DB.coaches || [];
   const allMetrics = coaches.map(Coaches.metrics);
   const totalRevenue = allMetrics.reduce((sum, item) => sum + item.collected, 0);
@@ -62,6 +116,7 @@ Coaches.card = function (coach, metrics) {
       <span>Assigned roster</span>
       <p>${clientNames.length ? clientNames.join(' · ') + (metrics.clients.length > 4 ? ` · +${metrics.clients.length - 4}` : '') : 'No clients assigned yet'}</p>
     </div>
+    ${Coaches.bookingHtml(coach)}
     ${metrics.outstanding ? `<div class="coach-outstanding">${Coaches.currency(metrics.outstanding)} outstanding</div>` : ''}
     <div class="coach-team-actions">
       ${current ? '<button class="btn btn-sm btn-primary" disabled>Currently using</button>' : `<button class="btn btn-sm btn-primary" onclick="Coaches.use('${coach.id}')">Switch to coach</button>`}
@@ -84,7 +139,19 @@ Coaches.edit = function (id = '') {
       <label class="field"><span>Discord (optional)</span><input id="coach-discord" value="${UI.escape(coach && coach.discord || '')}"></label>
     </div>
     <label class="field"><span>Profile colour</span><input id="coach-color" type="color" value="${UI.escape(color)}" oninput="Coaches.preview()"></label>
-    <div class="modal-foot"><button class="btn btn-ghost" onclick="UI.closeModal()">Cancel</button><button class="btn btn-primary" onclick="Coaches.save('${id}')">${coach ? 'Save changes' : 'Add coach'}</button></div>`);
+    ${Cal.isRemote() ? `<div class="divider"></div>
+    <h3 style="font-size:.92rem;margin-bottom:.5rem">Online booking (Cal.com)</h3>
+    <div class="row">
+      <label class="field"><span>Booking link</span><input id="coach-calLink" value="${UI.escape(coach && coach.calLink || '')}" placeholder="cal.com/your-name/coaching"></label>
+      ${(Coaches.publicCoaches || []).length ? `<label class="field"><span>Coach on the request form</span><select id="coach-publicCoachId">
+        <option value="">Not on the form</option>
+        ${Coaches.publicCoaches.map(item => `<option value="${UI.escape(item.id)}" ${item.id === Coaches.publicId(coach) ? 'selected' : ''}>${UI.escape(item.name)}</option>`).join('')}
+      </select></label>` : ''}
+    </div>
+    <label class="field"><span>API key for schedule sync</span><input id="coach-calKey" type="password" autocomplete="new-password" placeholder="${Cal.connections[id] ? 'Saved. Paste a new key to replace it' : 'cal_live_...'}"></label>
+    <p class="muted" style="font-size:.76rem;margin-top:-.2rem">${id ? UI.escape(Coaches.connectionText(id)) + ' ' : ''}Create a key in Cal.com under Settings, Developer, API keys. It is stored on the server and never shown again.
+      ${Cal.connections[id] ? `<button class="btn btn-xs btn-ghost" type="button" onclick="Coaches.disconnect('${id}')">Disconnect</button>` : ''}</p>` : ''}
+    <div class="modal-foot"><button class="btn btn-ghost" onclick="UI.closeModal()">Cancel</button><button class="btn btn-primary" id="coach-save" onclick="Coaches.save('${id}')">${coach ? 'Save changes' : 'Add coach'}</button></div>`);
 };
 
 Coaches.preview = function () {
@@ -94,27 +161,51 @@ Coaches.preview = function () {
   avatar.style.setProperty('--coach-color', document.getElementById('coach-color').value);
 };
 
-Coaches.save = function (id = '') {
+Coaches.save = async function (id = '') {
   const name = document.getElementById('coach-name').value.trim();
   if (!name) return UI.toast('Coach name is required.', 'bad');
+  const linkField = document.getElementById('coach-calLink');
+  const publicField = document.getElementById('coach-publicCoachId');
+  const apiKey = (document.getElementById('coach-calKey') || { value: '' }).value.trim();
+  const calLink = linkField ? Cal.bookingUrl(linkField.value) : '';
+  if (linkField && linkField.value.trim() && !calLink) {
+    return UI.toast('Use a public Cal.com link, such as cal.com/your-name/coaching.', 'bad');
+  }
+  const taken = publicField && publicField.value && DB.coaches.find(item => item.id !== id && Coaches.publicId(item) === publicField.value);
+  if (taken) return UI.toast(`${taken.name} is already set as that coach on the request form.`, 'bad');
   const data = {
     name,
     role: document.getElementById('coach-role').value.trim(),
     email: document.getElementById('coach-email').value.trim(),
     discord: document.getElementById('coach-discord').value.trim(),
     color: document.getElementById('coach-color').value,
+    ...(linkField ? { calLink } : {}),
+    ...(publicField ? { publicCoachId: publicField.value } : {}),
     updatedAt: new Date().toISOString(),
   };
+  const coachId = id || uid();
   if (id) Object.assign(DB.coaches.find(item => item.id === id), data);
   else {
-    const coach = { id: uid(), ...data, createdAt: new Date().toISOString() };
+    const coach = { id: coachId, ...data, createdAt: new Date().toISOString() };
     DB.coaches.push(coach);
     if (!Access.currentCoachId) Access.currentCoachId = coach.id;
   }
   saveDB();
   Access.updateNav();
+  if (apiKey) {
+    const button = document.getElementById('coach-save');
+    button.disabled = true;
+    button.textContent = 'Connecting...';
+    try {
+      await Cal.connect(coachId, apiKey);
+    } catch (error) {
+      UI.toast(`Profile saved, but the schedule isn't connected. ${error.message}`, 'bad');
+      Coaches.edit(coachId);
+      return;
+    }
+  }
   UI.closeModal();
-  UI.toast('Coach profile saved.', 'good');
+  UI.toast(apiKey ? 'Coach profile saved and schedule connected.' : 'Coach profile saved.', 'good');
   UI.refresh();
 };
 
@@ -140,6 +231,7 @@ Coaches.remove = function (id) {
     DB.clients.filter(client => client.coachId === id).forEach(client => { client.coachId = replacement.id; });
     DB.coaches = DB.coaches.filter(item => item.id !== id);
     if (Access.currentCoachId === id) Access.currentCoachId = replacement.id;
+    if (Cal.connections[id]) Cal.disconnect(id).catch(error => UI.toast(error.message || 'Could not disconnect Cal.com.', 'bad'));
     saveDB();
     Access.updateNav();
     UI.toast('Coach removed and clients reassigned.', 'good');

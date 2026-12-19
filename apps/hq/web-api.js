@@ -95,6 +95,14 @@
     publishOpenings: data => authedFetch('/api/coaching-openings', {
       method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
     }),
+    coachCalStatus: () => authedFetch('/api/coach-cal'),
+    coachCalSync: () => authedFetch('/api/coach-cal', { method: 'POST' }),
+    coachCalConnect: (coachId, apiKey) => authedFetch('/api/coach-cal', {
+      method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ coachId, apiKey }),
+    }),
+    coachCalDisconnect: coachId => authedFetch('/api/coach-cal', {
+      method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ coachId }),
+    }),
     coachLeadsPost: payload => authedFetch('/api/coach-leads', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

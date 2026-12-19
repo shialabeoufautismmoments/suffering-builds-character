@@ -15,10 +15,10 @@ const DB = {
   playbook: {},         // { [mapName]: { notes } } -reusable OW map knowledge base, shared across clients
   leads: [],            // [{ id, discord, name, game, rank, contactDate, notes, createdAt }] -prospective-client waitlist
   benchmarks: [],       // [{ id, name, ranks:[name], scenarios:[{id,name,metric,thresholds:[value]}], createdAt }] -coach-defined benchmarks
-  scheduled: [],        // [{ id, clientId, date, time, notes, done, recurId }] -upcoming coaching sessions
+  scheduled: [],        // [{ id, clientId, date, time, notes, done, recurId, source, calUid, startAt, timeZone, guestName, leadId }] -upcoming coaching sessions
   reminders: [],        // [{ id, clientId, text, dueDate, done, createdAt }] -coach follow-ups
   packageTemplates: [], // [{ id, name, total, price, description, createdAt }] -reusable across clients
-  coaches: [],          // [{ id, name, role, color }] -shared team profiles
+  coaches: [],          // [{ id, name, role, color, calLink, publicCoachId }] -shared team profiles
   cloud: { revision: 0, updatedAt: null },
   settings: {},         // { businessName, accent, updateUrl }
   activeClientId: null,

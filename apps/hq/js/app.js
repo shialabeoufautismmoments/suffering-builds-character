@@ -23,6 +23,11 @@ App.boot = async function () {
   } catch (error) {
     console.error('Could not load the Overwatch catalog.', error);
   }
+  try {
+    Cal.bookingUrl = (await import('/apps/shared/cal-link.mjs')).calBookingUrl;
+  } catch (error) {
+    console.error('Could not load the Cal.com link check.', error);
+  }
   await loadDB();
   await Sync.bootstrap();
   await Access.ensureCoach();
@@ -103,7 +108,7 @@ App.boot = async function () {
   }
 
   // Quietly pull the latest Cal.com bookings into the schedule on launch.
-  if (typeof Cal !== 'undefined' && Cal.hasKey && Cal.hasKey()) Cal.sync(true);
+  if (typeof Cal !== 'undefined' && (Cal.isRemote() || Cal.hasKey())) Cal.sync(true);
 
   const launchParams = new URLSearchParams(window.location.search);
   const launchView = launchParams.get('view');

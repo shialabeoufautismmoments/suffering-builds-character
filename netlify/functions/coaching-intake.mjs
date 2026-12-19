@@ -1,4 +1,5 @@
 import { COACHING_FOCUSES, canPreferCoach, coachSupportsFocus } from "../../apps/shared/coaching-focus.mjs";
+import { readCoachBookingUrl } from "../lib/cal-bookings.mjs";
 import { createCoachingLead } from "../lib/coaching-leads.mjs";
 import { readOpenings } from "../lib/coaching-openings.mjs";
 import { recordSiteEvent } from "../lib/site-analytics.mjs";
@@ -215,7 +216,19 @@ export default async (request) => {
       timestamp: new Date().toISOString(),
     }],
   }, lead.id);
-  return json({ ok: true, delivered, leadId: lead.id });
+
+  let bookingUrl = "";
+  if (application.preferredCoachId) {
+    try {
+      bookingUrl = await readCoachBookingUrl({ id: application.preferredCoachId, name: application.preferredCoachName }, lead.id);
+    } catch (error) {
+      console.error(`Could not read the booking link for saved lead ${lead.id}:`, error);
+    }
+  }
+  return json({
+    ok: true, delivered, leadId: lead.id,
+    ...(bookingUrl ? { bookingUrl, bookingCoach: application.preferredCoachName } : {}),
+  });
 };
 
 export const config = {

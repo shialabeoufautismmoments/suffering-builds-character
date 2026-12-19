@@ -71,7 +71,8 @@ Today.snapshot = function () {
   const homework = Today.homework().filter(h => visibleIds.has(h.clientId));
   const overdueHomework = homework.filter(h => !h.done && h.dueDate && h.dueDate < today)
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
-  const upcomingSessions = (DB.scheduled || []).filter(s => !s.done && s.date >= today && s.date <= horizon && visibleIds.has(s.clientId))
+  const upcomingSessions = (DB.scheduled || []).filter(s => !s.done && s.date >= today && s.date <= horizon &&
+    (visibleIds.has(s.clientId) || (s.source === 'cal' && !s.clientId && (!Clients.myClientsOnly || s.coachId === Access.currentCoachId))))
     .sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
   const unreviewedVods = (DB.vods || []).filter(v => Today.vodStatus(v) !== 'complete' && visibleIds.has(v.clientId))
     .sort((a, b) => (a.date || '').localeCompare(b.date || ''));
@@ -317,7 +318,7 @@ UI.renderers.today = function (el) {
 
   const sessionRows = snap.upcomingSessions.length ? snap.upcomingSessions.map(s => {
     const c = getClient(s.clientId);
-    return `<div class="today-row"><div><b>${Today.when(s.date, s.time)}</b><div class="muted">${c ? UI.escape(c.name) : 'Unknown client'}${s.notes ? ' - ' + UI.escape(s.notes) : ''}</div></div><button class="btn btn-xs" onclick="Business.scheduleEdit('${s.id}')">Open</button></div>`;
+    return `<div class="today-row"><div><b>${Today.when(s.date, s.time)}</b>${Business.localTime(s) ? ` <span class="muted">${UI.escape(Business.localTime(s))}</span>` : ''}<div class="muted">${UI.escape(c ? c.name : s.guestName || 'Unknown client')}${s.notes ? ' - ' + UI.escape(s.notes) : ''}</div></div><button class="btn btn-xs" onclick="Business.scheduleEdit('${s.id}')">Open</button></div>`;
   }).join('') : Today.empty('No sessions scheduled in the next 14 days.');
 
   const homeworkRows = snap.overdueHomework.length ? snap.overdueHomework.map(h => {

@@ -124,9 +124,9 @@ Data.settings = function () {
 
     <div class="divider"></div>
     <h3 style="font-size:.92rem">Online booking (Cal.com)</h3>
-    <label class="field"><span>Cal.com booking link</span><input value="${UI.escape(s.calLink || '')}" placeholder="e.g. your-name or your-name/kovaaks-coaching" onchange="Cal.saveLink(this.value)"></label>
-    <label class="field"><span>Cal.com API key (optional -enables syncing bookings into your schedule)</span><input type="password" value="${UI.escape(s.calApiKey || '')}" placeholder="cal_live_..." onchange="Cal.saveKey(this.value)"></label>
-    <p class="muted" style="font-size:.76rem;margin-top:-.2rem">Booking link = the slug from your cal.com page URL. API key = cal.com -> Settings -> Developer -> API keys. These settings are shared with the password-protected coach workspace so every coach can use the same booking integration.</p>
+    <label class="field"><span>Default Cal.com booking link (for clients whose coach has no link)</span><input value="${UI.escape(s.calLink || '')}" placeholder="e.g. your-name or your-name/kovaaks-coaching" onchange="Cal.saveLink(this.value)"></label>
+    ${Cal.isRemote() ? '<p class="muted" style="font-size:.76rem;margin-top:-.2rem">To send applicants to a coach and sync that coach\'s bookings, open Clients, Team coaches, then Edit.</p>' : `<label class="field"><span>Cal.com API key (optional -enables syncing bookings into your schedule)</span><input type="password" value="${UI.escape(s.calApiKey || '')}" placeholder="cal_live_..." onchange="Cal.saveKey(this.value)"></label>
+    <p class="muted" style="font-size:.76rem;margin-top:-.2rem">Booking link = the slug from your cal.com page URL. API key = cal.com -> Settings -> Developer -> API keys. These settings are shared with the password-protected coach workspace so every coach can use the same booking integration.</p>`}
 
     <div class="divider"></div>
     <h3 style="font-size:.92rem">Backup &amp; restore</h3>

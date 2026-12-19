@@ -19,7 +19,7 @@ const application = {
 
 async function submit(t, settings, {
   failSave = false, hookStatus = 200, botStatus = 200, preference, entries = [], conflict = false,
-  fields = {}, invalid = false,
+  fields = {}, invalid = false, coaches: hqCoaches, failWorkspace = false,
 } = {}) {
   const previous = { netlify: globalThis.Netlify, env: process.env, context: globalThis.netlifyBlobsContext };
   t.after(() => {
@@ -39,6 +39,10 @@ async function submit(t, settings, {
   t.mock.method(globalThis, "fetch", async (url, options) => {
     const { origin, pathname } = new URL(url);
     if (origin === edgeURL) {
+      if (pathname.endsWith("/team-workspace-v2")) {
+        if (failWorkspace) return new Response(null, { status: 500 });
+        return hqCoaches ? Response.json({ coaches: hqCoaches }, { headers: { etag: "w1" } }) : new Response(null, { status: 404 });
+      }
       if (pathname.endsWith("/openings-v1")) return Response.json({ entries }, { headers: { etag: "v1" } });
       if (options.method.toUpperCase() === "PUT") {
         if (failSave && pathname.includes("/lead/")) return new Response(null, { status: 412 });
@@ -105,8 +109,27 @@ async function submit(t, settings, {
       assert.equal(updated.coachingFocus, fields.coachingFocus);
     }
   }
-  return { delivered: result.delivered, destinations: calls.map(call => call.url) };
+  return {
+    delivered: result.delivered, destinations: calls.map(call => call.url),
+    ...(result.bookingUrl ? { booking: [result.bookingCoach, result.bookingUrl.replace(result.leadId, "LEAD")] } : {}),
+  };
 }
+
+const openPsev = { preference: "psev", entries: [{ game: "Overwatch", coach: "psev", status: "open" }] };
+const hqPsev = { id: "hq1", name: "Sev", publicCoachId: "psev", calLink: "https://cal.com/psev/coaching" };
+
+test("choosing a coach returns that coach's booking link after the lead is saved", async t => {
+  const { booking } = await submit(t, bot, { ...openPsev, coaches: [{ id: "hq2", name: "Ash", calLink: "https://cal.com/ash" }, hqPsev] });
+  assert.deepEqual(booking, ["psev", "https://cal.com/psev/coaching?metadata%5BleadId%5D=LEAD"]);
+});
+
+test("no coach choice, no saved link or an unreadable workspace leaves the normal confirmation", async t => {
+  assert.equal((await submit(t, bot, { coaches: [hqPsev] })).booking, undefined);
+  t.mock.restoreAll();
+  assert.equal((await submit(t, bot, { ...openPsev, coaches: [{ ...hqPsev, calLink: "" }] })).booking, undefined);
+  t.mock.restoreAll();
+  assert.equal((await submit(t, bot, { ...openPsev, failWorkspace: true })).booking, undefined);
+});
 
 test("an open coach preference reaches HQ and Discord with the published name", async t => {
   await submit(t, bot, { preference: "psev", entries: [{ game: "Overwatch", coach: "psev", status: "open" }] });

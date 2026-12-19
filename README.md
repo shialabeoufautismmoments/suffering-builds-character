@@ -838,6 +838,36 @@ The existing `index.html?service=duo#coaching-intake` link selects both
 focuses and the Overwatch duo. The form and intake function share the
 coach preference rules in `apps/shared/coaching-focus.mjs`.
 
+### Coach booking links and Cal.com sync
+
+An applicant who picks a coach is sent to that coach's Cal.com page after the
+application is saved. Applicants who leave the coach open, or pick a coach with
+no link, see the normal confirmation.
+
+Set up each coach in **Coach HQ → Clients → Team coaches → Edit**:
+
+1. **Booking link** — the public page, such as `cal.com/name/coaching`. Link to
+   one event type if the coach also uses Cal.com for other things. Only bookings
+   for that event type are synced. A profile link syncs all of them.
+2. **Coach on the request form** — which website coach this HQ profile is.
+   Profiles with the same name are matched until you save a choice.
+3. **API key** — created in that coach's own Cal.com account under Settings →
+   Developer → API keys. A booking link alone cannot read bookings.
+
+`netlify/functions/cal-booking-sync.mjs` runs every five minutes, and HQ also
+syncs when it opens or when you select **Sync bookings** on the Finance page.
+The sync is one-way. Cal.com controls the time and cancellations. HQ keeps the
+client, notes and done status. Requests awaiting confirmation appear once the
+coach accepts them.
+
+Times are stored in `COACH_TIME_ZONE` (America/Winnipeg by default), like
+other scheduled sessions. HQ also shows a coach's local time when it differs.
+A booking made from an application links to the client when the lead is
+converted. Linked sessions use the existing Discord reminders.
+
+API keys are kept in the private `hone-cal-connections` blob store. They are
+never sent back to HQ or included in backups.
+
 ### Discord coaching applications
 
 The homepage form saves each application in **Coach HQ → Leads** before

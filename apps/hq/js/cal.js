@@ -1,7 +1,8 @@
 /* =============================================================================
-   CAL -Cal.com integration: configurable booking link, inline embed, per-client
-   booking links, and one-way sync of confirmed bookings into the Business
-   scheduler (via the API v2, fetched in the main process to avoid CORS).
+   CAL -Cal.com integration: booking links for the team, each coach and each
+   client, inline embed, and one-way sync of confirmed bookings into the Business
+   scheduler. On the web the server syncs every connected coach's account; the
+   desktop app fetches with the key in Settings.
    ============================================================================= */
 const Cal = {};
 
@@ -17,14 +18,21 @@ Cal.slug = function (link) {
   s = s.replace(/^[^/]*\.[^/]*\//, '');
   return s.replace(/^\/+/, '').replace(/\?.*$/, '').replace(/#.*$/, '').replace(/\/+$/, '');
 };
+// Replaced at boot by the check shared with the server (apps/shared/cal-link.mjs).
+Cal.bookingUrl = link => String(link || '').trim();
+Cal.coachLink = function (client) {
+  return client && ((DB.coaches || []).find(coach => coach.id === client.coachId) || {}).calLink || '';
+};
 Cal.linkFor = function (client) {
-  return Cal.slug((client && client.calLink) || Cal.cfg().calLink || '');
+  return Cal.slug((client && client.calLink) || Cal.coachLink(client) || Cal.cfg().calLink || '');
 };
 Cal.urlFor = function (client) {
+  // A coach's link is saved as a full address, which can be on a team's own cal.com subdomain.
+  if (!(client && client.calLink) && Cal.coachLink(client)) return Cal.coachLink(client);
   const slug = Cal.linkFor(client);
   return slug ? Cal.origin() + '/' + slug : '';
 };
-Cal.configured = function () { return !!Cal.slug(Cal.cfg().calLink); };
+Cal.configured = function (client) { return !!Cal.linkFor(client); };
 Cal.hasKey = function () { return !!(Cal.cfg().calApiKey || '').trim(); };
 
 /* -- Settings persistence --------------------------------------------------- */
@@ -62,11 +70,10 @@ Cal.embedModal = function (clientId) {
       <span class="muted" style="font-size:.76rem;align-self:center">${UI.escape(Cal.urlFor(c))}</span>
     </div>
     <div id="cal-embed" style="min-height:62vh;border:1px solid var(--border);border-radius:8px;overflow:auto;background:#fff"></div>`, { wide: true });
-  Cal.mountEmbed('cal-embed', slug);
+  Cal.mountEmbed('cal-embed', slug, new URL(Cal.urlFor(c)).origin);
 };
 
-Cal.mountEmbed = function (elId, slug) {
-  const origin = Cal.origin();
+Cal.mountEmbed = function (elId, slug, origin) {
   const run = () => {
     try {
       window.Cal('init', { origin });
@@ -82,8 +89,44 @@ Cal.mountEmbed = function (elId, slug) {
   run();
 };
 
+/* -- Coach accounts (web) ---------------------------------------------------- */
+// { [coachId]: { account, syncedAt, error } }. API keys stay on the server.
+Cal.connections = {};
+Cal.isRemote = () => !!(window.COACHSBC_WEB && window.api.coachCalSync);
+Cal._pullSchedule = async function () {
+  await Sync.pull({ merge: Sync.dirty, quiet: true });
+  if (Sync.dirty) await Sync.push({ quiet: true });
+};
+Cal.connect = async function (coachId, apiKey) {
+  // The server files bookings under this profile, so it has to be saved there first.
+  await Sync.push({ quiet: true });
+  Cal.connections = (await window.api.coachCalConnect(coachId, apiKey)).connections;
+  await Cal._pullSchedule();
+};
+Cal.disconnect = async function (coachId) {
+  Cal.connections = (await window.api.coachCalDisconnect(coachId)).connections;
+};
+Cal.syncRemote = async function (silent) {
+  if (!silent) UI.toast('Syncing bookings from Cal.com...');
+  try {
+    const { changed, connections } = await window.api.coachCalSync();
+    Cal.connections = connections;
+    if (changed) await Cal._pullSchedule();
+    const failed = Object.values(connections).find(item => item.error);
+    if (!silent) {
+      if (failed) UI.toast(failed.error, 'bad');
+      else if (!Object.keys(connections).length) UI.toast('Connect a coach first: Team coaches, then Edit.', 'bad');
+      else UI.toast(changed ? `${changed} booking${changed === 1 ? '' : 's'} updated.` : 'Bookings are up to date.', 'good');
+    }
+    if (['business', 'today', 'coaches'].includes(UI.currentView)) UI.refresh();
+  } catch (error) {
+    if (!silent) UI.toast(error.message || 'Cal.com sync failed.', 'bad');
+  }
+};
+
 /* -- Sync confirmed bookings into the Business scheduler -------------------- */
 Cal.sync = function (silent) {
+  if (Cal.isRemote()) return Cal.syncRemote(silent);
   const key = (Cal.cfg().calApiKey || '').trim();
   if (!key) { if (!silent) UI.toast('Add your Cal.com API key in Settings (Settings to sync bookings.', 'bad'); return Promise.resolve(); }
   if (!silent) UI.toast('Syncing bookings from Cal.com...');
@@ -134,7 +177,14 @@ Cal._time = function (d) { const p = n => String(n).padStart(2, '0'); return `${
 
 /* -- Card shown on the Business tab ----------------------------------------- */
 Cal.businessCard = function (client) {
-  if (!Cal.configured()) {
+  const syncButton = Cal.isRemote() || Cal.hasKey()
+    ? `<button class="btn btn-sm btn-gold" onclick="Cal.sync()">🔄 Sync bookings</button>` : '';
+  if (!Cal.configured(client) && Cal.isRemote()) {
+    return `<div class="card mb"><div class="card-head"><h2>Online booking (Cal.com)</h2></div>
+      <p class="muted" style="font-size:.84rem">${(DB.coaches || []).some(coach => coach.calLink) ? 'Bookings from connected coaches appear in this schedule within about five minutes.' : "Add each coach's Cal.com link and API key to their profile. Bookings then appear in this schedule automatically."}</p>
+      <div class="flex gap-sm wrap mt-sm"><button class="btn btn-primary btn-sm" onclick="App.nav('coaches')">Open team coaches</button>${syncButton}</div></div>`;
+  }
+  if (!Cal.configured(client)) {
     return `<div class="card mb"><div class="card-head"><h2>Online booking (Cal.com)</h2></div>
       <p class="muted" style="font-size:.84rem">Let clients self-book sessions with Cal.com. Add your booking link in Settings to enable the embedded booking page, shareable links, and (optionally) syncing bookings into your schedule.</p>
       <button class="btn btn-primary btn-sm mt-sm" onclick="Data.settings()">Set up in Settings</button></div>`;
@@ -146,7 +196,7 @@ Cal.businessCard = function (client) {
       <button class="btn btn-sm btn-primary" onclick="Cal.embedModal('${cid}')">📅 Open booking page${client ? ' for ' + UI.escape(client.name) : ''}</button>
       <button class="btn btn-sm" onclick="Cal.copyLink('${cid}')">Copy link</button>
       <button class="btn btn-sm" onclick="Cal.openExternal('${cid}')">->Open in browser</button>
-      ${Cal.hasKey() ? `<button class="btn btn-sm btn-gold" onclick="Cal.sync()">🔄 Sync bookings</button>` : `<span class="muted" style="font-size:.74rem;align-self:center">Add an API key in Settings to sync bookings into your schedule.</span>`}
+      ${syncButton || `<span class="muted" style="font-size:.74rem;align-self:center">Add an API key in Settings to sync bookings into your schedule.</span>`}
     </div></div>`;
 };
 
