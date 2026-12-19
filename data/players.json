@@ -39,6 +39,7 @@
     },
     {
       "bio": "HI",
+      "includeInAvailability": true,
       "joined": "2026-12-18",
       "accent": "#0069c2",
       "name": "Eff0rt",
@@ -48,11 +49,11 @@
       "role": "Coach",
       "country": "SE",
       "isStaff": true,
-      "includeInAvailability": true,
       "id": "effort"
     },
     {
       "bio": "Santana is known for playing on Team Mexico in the Overwatch World Cup 2026, and being an extremely well rounded tank player.",
+      "includeInAvailability": true,
       "joined": "2026-08-23",
       "accent": "#7fffd4",
       "name": "Santana",
@@ -61,7 +62,7 @@
       "game": "Overwatch",
       "role": "Tank Coach",
       "country": "CU",
-      "isStaff": false,
+      "isStaff": true,
       "id": "santana"
     },
     {
