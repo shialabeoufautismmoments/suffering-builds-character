@@ -268,6 +268,21 @@ collections:
             summary: "{{fields.name}}"
             hint: "Pricing tiers for one player's own 1-on-1 coaching (e.g. a 5-session pack or a monthly plan) — separate from the per-coach Pricing field above and from the Team Coaching page's org packages."
             fields:
+              - { label: "Application format", name: "applicationFormat", widget: "select", options: ["Individual coaching", "Monthly development plan", "Team coaching"], default: "Individual coaching", required: false, hint: "For Manual packages. Linked team and duo offers use their original settings." }
+              - label: "Assigned coaches"
+                name: "coachIds"
+                widget: "relation"
+                collection: "roster"
+                file: "players"
+                search_fields: ["players.*.name"]
+                display_fields: ["players.*.name"]
+                value_field: "players.*.id"
+                multiple: true
+                required: false
+                hint: "Search for one or more coaches. Leave empty for any coach. Coach HQ openings and coaching focus still apply."
+              - { label: "Games", name: "games", widget: "select", multiple: true, required: false, options: ["Overwatch", "Deadlock", "Valorant", "Apex Legends", "Aim training"], hint: "Leave both game fields blank for all games." }
+              - { label: "Additional games", name: "additionalGames", widget: "string", required: false, hint: "Enter other game names separated by commas. Matches the game name typed in the application." }
+              - { label: "Coaching focuses", name: "focuses", widget: "select", multiple: true, required: false, options: ["Mechanics", "Gamesense", "Both"], hint: "Choose each application option that qualifies. Both means a combined session. Leave blank for all focuses." }
               - { label: "Name", name: "name", widget: "string", hint: "e.g. Single Session, 5-Session Pack, Monthly Unlimited" }
               - { label: "Price", name: "price", widget: "string", hint: "e.g. $30, $135 (5 sessions), $400/mo" }
               - { label: "Tagline", name: "tagline", widget: "string", required: false, hint: "Optional one-line pitch shown under the price." }
@@ -294,21 +309,22 @@ collections:
               - { label: "Enabled", name: "enabled", widget: "boolean", default: true, hint: "Uncheck to hide this testimonial without deleting it." }
 
   - name: "coaching_guide"
-    label: "Coaching Comparison / FAQ"
+    label: "Coaching Packages / FAQ"
     files:
       - file: "data/coaching-guide.json"
-        label: "Comparison and FAQ"
+        label: "Packages, prices and FAQ"
         name: "coaching_guide"
         fields:
           - { label: "Eyebrow", name: "eyebrow", widget: "string", required: false, hint: "Small all-caps line above the comparison." }
           - { label: "Introduction", name: "intro", widget: "text", required: false }
-          - label: "Coaching Options"
+          - label: "Coaching Packages"
+            label_singular: "Package"
             name: "services"
             widget: "list"
             summary: "{{fields.name}} — {{fields.price}}"
-            hint: "Each enabled option becomes one comparison card. Drag to control the display order."
+            hint: "Add a Manual package to publish it on the comparison page and application. Select its format, coaches, games and focuses below. Edit linked team prices under Team Coaching and duo prices under Members."
             fields:
-              - { label: "ID", name: "id", widget: "string", hint: "Unique lowercase ID, e.g. duo or team-pro." }
+              - { label: "ID", name: "id", widget: "string", pattern: ["^[a-z0-9_-]+$", "Use lowercase letters, numbers, underscores or hyphens."], hint: "Give each package a unique permanent ID such as tank-review." }
               - label: "Live Offer Source"
                 name: "sourceType"
                 widget: "select"
@@ -317,13 +333,28 @@ collections:
                 hint: "Duo or Team sources automatically use the current price, features, and button from that offer elsewhere in Admin, preventing conflicting prices."
               - { label: "Live Offer Name", name: "sourceName", widget: "string", required: false, hint: "Exact package name to pull from, e.g. Mechanics + Macro Duo or Pro Package. Leave blank for a Manual option." }
               - { label: "Name", name: "name", widget: "string" }
-              - { label: "Best For", name: "bestFor", widget: "text" }
-              - { label: "Fallback Price", name: "price", widget: "string", required: false, hint: "Used for Manual options or if the named live offer cannot be found." }
-              - { label: "Format", name: "format", widget: "string", required: false, hint: "e.g. One player, two coordinated coaches." }
+              - { label: "Best For", name: "bestFor", widget: "text", required: false }
+              - { label: "Package price", name: "price", widget: "string", required: false, hint: "Include currency and session length or billing period. Blank shows Price on request. Linked offers use their source price." }
+              - { label: "Application format", name: "applicationFormat", widget: "select", options: ["Individual coaching", "Monthly development plan", "Team coaching"], default: "Individual coaching", required: false, hint: "For Manual packages. Linked team and duo offers use their original settings." }
+              - label: "Assigned coaches"
+                name: "coachIds"
+                widget: "relation"
+                collection: "roster"
+                file: "players"
+                search_fields: ["players.*.name"]
+                display_fields: ["players.*.name"]
+                value_field: "players.*.id"
+                multiple: true
+                required: false
+                hint: "Search for one or more coaches. Leave empty for any coach. Coach HQ openings and coaching focus still apply."
+              - { label: "Games", name: "games", widget: "select", multiple: true, required: false, options: ["Overwatch", "Deadlock", "Valorant", "Apex Legends", "Aim training"], hint: "Leave both game fields blank for all games." }
+              - { label: "Additional games", name: "additionalGames", widget: "string", required: false, hint: "Enter other game names separated by commas. Matches the game name typed in the application." }
+              - { label: "Coaching focuses", name: "focuses", widget: "select", multiple: true, required: false, options: ["Mechanics", "Gamesense", "Both"], hint: "Choose each application option that qualifies. Both means a combined session. Leave blank for all focuses." }
+              - { label: "Format description", name: "format", widget: "string", required: false, hint: "e.g. One player, two coordinated coaches." }
               - { label: "Support", name: "support", widget: "text", required: false, hint: "Short description of the help included." }
               - { label: "Fallback Features", name: "features", widget: "text", required: false, hint: "One per line. Live Duo/Team sources use the current offer features instead." }
               - { label: "Button Label", name: "ctaLabel", widget: "string", required: false }
-              - { label: "Button URL", name: "ctaUrl", widget: "string", required: false }
+              - { label: "Button URL", name: "ctaUrl", widget: "string", required: false, hint: "Leave blank for an automatic Apply link. Manual package assignments control the application." }
               - { label: "Recommended?", name: "featured", widget: "boolean", default: false }
               - { label: "Enabled", name: "enabled", widget: "boolean", default: true }
           - label: "Frequently Asked Questions"
@@ -396,6 +427,20 @@ collections:
             summary: "{{fields.name}}"
             hint: "One pricing tier per entry, shown as a card on the Team Coaching page."
             fields:
+              - label: "Assigned coaches"
+                name: "coachIds"
+                widget: "relation"
+                collection: "roster"
+                file: "players"
+                search_fields: ["players.*.name"]
+                display_fields: ["players.*.name"]
+                value_field: "players.*.id"
+                multiple: true
+                required: false
+                hint: "Search for one or more coaches. Leave empty for any coach. Coach HQ openings and coaching focus still apply."
+              - { label: "Games", name: "games", widget: "select", multiple: true, required: false, options: ["Overwatch", "Deadlock", "Valorant", "Apex Legends", "Aim training"], hint: "Leave both game fields blank for all games." }
+              - { label: "Additional games", name: "additionalGames", widget: "string", required: false, hint: "Enter other game names separated by commas. Matches the game name typed in the application." }
+              - { label: "Coaching focuses", name: "focuses", widget: "select", multiple: true, required: false, options: ["Mechanics", "Gamesense", "Both"], hint: "Choose each application option that qualifies. Both means a combined session. Leave blank for all focuses." }
               - { label: "Package Name", name: "name", widget: "string", hint: "e.g. Starter, Pro, Elite" }
               - { label: "Price", name: "price", widget: "string", hint: "e.g. \"$500/mo\" or \"Custom pricing\"" }
               - { label: "Tagline", name: "tagline", widget: "string", required: false, hint: "Short one-line pitch for this package." }

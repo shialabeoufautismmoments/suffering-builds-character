@@ -10,10 +10,12 @@
       "name": "Overwatch Tank Coaching",
       "support": "Santana will work with you for an hour to work on your tank gameplay and gamesense.",
       "sourceType": "Manual",
-      "format": "Individual coaching",
       "id": "owtank",
       "features": "",
-      "ctaUrl": "index.html?game=Overwatch&focus=gamesense&service=individual&coach=santana#coaching-intake"
+      "applicationFormat": "Individual coaching",
+      "games": ["Overwatch"],
+      "focuses": ["Gamesense"],
+      "coachIds": ["santana"]
     },
     {
       "enabled": true,
@@ -24,10 +26,12 @@
       "featured": true,
       "support": "Eff0rt will review your Deadlock gameplay and help you improve it over the course of an hour.",
       "sourceType": "Manual",
-      "format": "Individual coaching",
       "id": "dlgamesense",
       "features": "",
-      "ctaUrl": "index.html?game=Deadlock&focus=gamesense&service=individual&coach=effort#coaching-intake"
+      "applicationFormat": "Individual coaching",
+      "games": ["Deadlock"],
+      "focuses": ["Gamesense"],
+      "coachIds": ["effort"]
     },
     {
       "enabled": true,

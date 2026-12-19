@@ -202,6 +202,8 @@ function setupCoachingIntake(site, overwatch, catalog) {
 
   const packagePicker = form.elements.packageId;
   const packagePrice = document.getElementById("package-price");
+  window.CoachingPages?.setCatalog(catalog || []);
+  let requestedPackage = params.get("package");
   let choices = [];
   function showPrice() {
     const item = choices.find(option => option.id === packagePicker.value);
@@ -210,16 +212,25 @@ function setupCoachingIntake(site, overwatch, catalog) {
   }
   function syncPackages() {
     const isDuo = service.value === duo.value;
-    const ready = Boolean(service.value && game.value && focus.value);
+    const ready = Boolean(service.value && selectedGame() && focus.value);
     document.getElementById("package-field").hidden = packagePicker.disabled = !ready;
     document.getElementById("package-label").textContent = isDuo ? "Choose your coaching duo" : "Coaching package";
     const previous = packagePicker.value;
+    const coaches = new Map([...coach.options].filter(option => option.value).map(option => [option.value, option.text.split(" · ")[0]]));
     choices = ready && catalog ? matchingPackages(catalog, {
-      service: service.value, game: game.value, coachingFocus: focus.value, preferredCoachId: coach.value,
+      service: service.value, game: selectedGame(), coachingFocus: focus.value, preferredCoachId: coach.value,
+      availableCoachIds: [...coaches.keys()],
     }) : [];
     packagePicker.replaceChildren(new Option(isDuo ? "Select a duo" : "Select a package", ""),
-      ...choices.map(item => new Option(item.name, item.id)));
+      ...choices.map(item => {
+        const names = !coach.value && item.coachIds?.map(id => coaches.get(id)).join(" / ");
+        return new Option(names ? item.name + " · " + names : item.name, item.id);
+      }));
     packagePicker.value = choices.some(item => item.id === previous) ? previous : "";
+    if (requestedPackage && choices.some(item => item.id === requestedPackage)) {
+      packagePicker.value = requestedPackage;
+      requestedPackage = null;
+    }
     packagePicker.removeAttribute("aria-invalid");
     packagePicker.classList.remove("invalid");
     document.getElementById("error-packageId").textContent = "";
@@ -228,7 +239,16 @@ function setupCoachingIntake(site, overwatch, catalog) {
       packagePrice.textContent = catalog ? "No duos available. Choose a different format." : "Packages could not load. Refresh the page to try again.";
     }
   }
-  packagePicker.addEventListener("change", showPrice);
+  packagePicker.addEventListener("change", () => {
+    requestedPackage = null;
+    const item = choices.find(item => item.id === packagePicker.value);
+    if (!coach.value && item?.coachIds?.length === 1) {
+      coach.value = item.coachIds[0];
+      syncPackages();
+    } else showPrice();
+  });
+  form.addEventListener("coach-options", syncPackages);
+  otherGame.addEventListener("input", syncFocus);
   coach.addEventListener("change", syncPackages);
 
   function syncFocus() {
@@ -329,6 +349,9 @@ function setupCoachingIntake(site, overwatch, catalog) {
   if (preset.game && [...game.options].some(option => option.value === preset.game)) {
     game.value = preset.game;
     validateField(game);
+  } else if (preset.game && catalog?.some(item => item.id === requestedPackage && item.games.includes(preset.game))) {
+    game.value = "Other";
+    otherGame.value = preset.game;
   }
   if (preset.focus) focus.value = preset.focus;
   if (preset.service) service.value = preset.service;

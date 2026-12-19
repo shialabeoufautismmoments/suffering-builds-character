@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { canPreferCoach, coachingPreset } from "../apps/shared/coaching-focus.mjs";
+import { applicationLink } from "../apps/shared/coaching-packages.mjs";
 import guide from "../data/coaching-guide.json" with { type: "json" };
 import roster from "../data/players.json" with { type: "json" };
 
@@ -10,7 +11,7 @@ const preset = href => coachingPreset(new URL(href.replaceAll("&amp;", "&"), "ht
 test("individual coaching links and the Overwatch duo set focus and format independently", () => {
   const service = id => guide.services.find(item => item.id === id && item.enabled !== false);
   assert.deepEqual(preset("?focus=mechanics&service=individual"), { game: "", focus: "Mechanics", service: "Individual coaching" });
-  assert.deepEqual(preset(service("dlgamesense").ctaUrl), { game: "Deadlock", focus: "Gamesense", service: "Individual coaching" });
+  assert.deepEqual(preset(applicationLink({ games: ["Deadlock"], focuses: ["Gamesense"] }, "example")), { game: "Deadlock", focus: "Gamesense", service: "Individual coaching" });
   const duo = roster.coachingDuos.find(item => item.name === service("duo").sourceName);
   for (const link of [duo.ctaUrl, service("duo").ctaUrl, "?service=duo"]) {
     assert.deepEqual(preset(link), { game: "Overwatch", focus: "Both", service: "Coaching duo" });

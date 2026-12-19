@@ -1,3 +1,5 @@
+import { applicationLink } from "../apps/shared/coaching-packages.mjs";
+
 function initials(name) {
   return name
     .replace(/"[^"]*"/g, "")
@@ -156,8 +158,9 @@ function pricingFeaturesHtml(features) {
 }
 
 function packageCardHtml(pkg, page) {
-  const ctaLabel = pkg.ctaLabel || page.packagesContactLabel || "Contact us";
-  const ctaUrl = pkg.ctaUrl || page.packagesContactUrl || "";
+  const custom = pkg.ctaUrl || page.packagesContactUrl;
+  const ctaLabel = pkg.ctaLabel || (custom && page.packagesContactLabel) || "Apply";
+  const ctaUrl = custom || applicationLink(pkg, "individual:" + pkg.name);
   const featured = !!pkg.featured;
   return `
     <div class="pricing-card${featured ? " pricing-featured" : ""}">

@@ -820,6 +820,22 @@ public roster pages — you'd just go back to editing `data/players.json` by han
 `netlify.toml` is already configured with `publish = "."` so Netlify won't need
 any extra build settings.
 
+### Editing application packages
+
+Open **Coaching Packages / FAQ → Packages, prices and FAQ → Coaching Packages** in the owner panel.
+Add a Manual package with a unique ID, name, price and application format. Select assigned coaches,
+games and coaching focuses. Leave a filter empty to allow all values. Choose Both for combined sessions.
+Additional games are comma-separated and match the name entered under Other game.
+Leave the button URL blank to generate an Apply link. Publish to update both the comparison and application.
+
+Select roster members who are enabled as coaches or included in availability. For games managed by
+Coach HQ, open the coach for the game there too. Other games accept requests subject to confirmation.
+If clients don't choose a coach, they can still request a match. A blank price displays Price on request.
+
+The existing package lists under Coaching / Testimonials and Team Coaching support the same filters.
+For linked offers, edit the original team package or the coaching pair under Members → Coaching Duos.
+Overwatch duo coaching continues to cover both focuses.
+
 ### Coaching application links
 
 The application keeps the coaching focus separate from the session format.

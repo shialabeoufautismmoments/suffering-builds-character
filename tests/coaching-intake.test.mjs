@@ -192,6 +192,10 @@ test("custom game names do not bypass psev's mechanics restriction", async t => 
   await submit(t, bot, { fields: { game: "Quake", coachingFocus: "Both" }, preference: "psev", invalid: true });
 });
 
+test("an unavailable coach package cannot be requested by omitting the preference", async t => {
+  await submit(t, bot, { fields: { game: "Deadlock", coachingFocus: "Gamesense" }, invalid: true });
+});
+
 test("an explicit inquiry about gamesense can reach a different open coach", async t => {
   await submit(t, bot, {
     fields: { game: "Deadlock", coachingFocus: "Gamesense" }, preference: "effort",

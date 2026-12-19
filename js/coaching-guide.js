@@ -1,3 +1,5 @@
+import { applicationLink } from "../apps/shared/coaching-packages.mjs";
+
 function guideLines(value) {
   return String(value || "").split("\n").map(line => line.trim()).filter(Boolean);
 }
@@ -6,11 +8,11 @@ function guideServiceHtml(service) {
   const features = guideLines(service.features);
   return `<article class="coaching-compare-card${service.featured ? " featured" : ""}">
     ${service.featured ? '<div class="pricing-badge">Recommended</div>' : ""}
-    <div class="coaching-compare-head"><h3>${escapeSiteHtml(service.name)}</h3><strong>${escapeSiteHtml(service.price || "Ask for pricing")}</strong></div>
-    <p class="coaching-compare-best"><span>Best for</span>${escapeSiteHtml(service.bestFor || "")}</p>
+    <div class="coaching-compare-head"><h3>${escapeSiteHtml(service.name)}</h3><strong>${escapeSiteHtml(service.price || "Price on request")}</strong></div>
+    ${service.bestFor ? `<p class="coaching-compare-best"><span>Best for</span>${escapeSiteHtml(service.bestFor)}</p>` : ""}
     <dl class="coaching-compare-facts">
       <div><dt>Format</dt><dd>${escapeSiteHtml(service.format || "")}</dd></div>
-      <div><dt>Support</dt><dd>${escapeSiteHtml(service.support || "")}</dd></div>
+      ${service.support ? `<div><dt>Support</dt><dd>${escapeSiteHtml(service.support)}</dd></div>` : ""}
     </dl>
     ${features.length ? `<ul class="pricing-features">${features.map(feature => `<li>${escapeSiteHtml(feature)}</li>`).join("")}</ul>` : ""}
     ${service.ctaUrl ? `<a class="hero-button${service.featured ? "" : " hero-button-secondary"}" href="${escapeSiteHtml(service.ctaUrl)}">${escapeSiteHtml(service.ctaLabel || "Learn More")}</a>` : ""}
@@ -34,6 +36,11 @@ async function renderCoachingGuide() {
       fetch("data/team-coaching.json", { cache: "no-store" }).then(response => response.json())
     ]);
     const services = (data.services || []).filter(item => item.enabled !== false).map(service => {
+      if (service.sourceType === "Manual") {
+        const custom = service.ctaUrl && !service.ctaUrl.includes("#coaching-intake");
+        return { ...service, format: service.format || service.applicationFormat || "Individual coaching",
+          ctaLabel: service.ctaLabel || "Apply", ctaUrl: custom ? service.ctaUrl : applicationLink(service, "guide:" + service.id) };
+      }
       let source = null;
       if (service.sourceType === "Duo Coaching") source = (players.coachingDuos || []).find(item => item.enabled !== false && (!service.sourceName || item.name === service.sourceName));
       if (service.sourceType === "Team Coaching") source = (team.packages || []).find(item => item.enabled !== false && (!service.sourceName || item.name === service.sourceName));

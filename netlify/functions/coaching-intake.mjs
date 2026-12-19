@@ -129,7 +129,9 @@ export default async (request) => {
   if (service === "Coaching duo" && (game !== "Overwatch" || (coachingFocus && coachingFocus !== "Both"))) {
     return json({ error: "Duo coaching covers both mechanics and gamesense in Overwatch." }, 400);
   }
-  if (input.preferredCoachId) {
+  const assigned = catalog.find(item => item.id === input.packageId)?.coachIds.length;
+  let availableCoaches;
+  if (input.preferredCoachId || assigned) {
     if (!coachSupportsFocus(input.preferredCoachId, game, coachingFocus)) {
       return json({ error: "For this game, choose mechanics with psev or leave the coach preference open." }, 400);
     }
@@ -139,8 +141,11 @@ export default async (request) => {
     } catch {
       return json({ error: "We couldn't check coach availability. Try again or go back and select Help me choose." }, 503);
     }
-    const coach = openings.coaches.find(c => c.id === input.preferredCoachId);
-    if (!coach || !canPreferCoach(openings, coach.id, game, coachingFocus)) {
+    availableCoaches = openings.coaches.filter(c => canPreferCoach(openings, c.id, game, coachingFocus, catalog));
+  }
+  if (input.preferredCoachId) {
+    const coach = availableCoaches.find(c => c.id === input.preferredCoachId);
+    if (!coach) {
       return json({ code: "coach_unavailable", error: "Please review your coach preference." }, 409);
     }
     application.preferredCoachId = coach.id;
@@ -148,12 +153,20 @@ export default async (request) => {
   }
 
   if (coachingFocus || input.packageId || service === "Coaching duo") {
-    const item = matchingPackages(catalog, application).find(option => option.id === input.packageId);
+    const item = matchingPackages(catalog, {
+      ...application, availableCoachIds: availableCoaches?.map(coach => coach.id),
+    }).find(option => option.id === input.packageId);
     if (!item || input.packagePrice !== item.price || (service === "Coaching duo" && input.preferredCoachId)) {
       return json({ error: "Check your coaching package and price. Refresh the page if the options have changed." }, 400);
     }
     application.packageId = item.id;
-    application.packageName = item.name;
+    const matching = availableCoaches?.filter(coach => item.coachIds?.includes(coach.id)) || [];
+    if (!application.preferredCoachId && matching.length === 1) {
+      application.preferredCoachId = matching[0].id;
+      application.preferredCoachName = matching[0].name;
+    }
+    application.packageName = !application.preferredCoachId && matching.length
+      ? item.name + " · " + matching.map(coach => coach.name).join(" / ") : item.name;
     application.packagePrice = item.price;
   }
 

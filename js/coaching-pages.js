@@ -3,6 +3,7 @@ import { canPreferCoach, coachSupportsFocus } from '../apps/shared/coaching-focu
 // Shared by the homepage, the game pages and links into the application.
 const CoachingPages = (() => {
   let openings;
+  let catalog = [];
   let loading = false;
   let requestedCoach = new URLSearchParams(location.search).get('coach');
 
@@ -15,7 +16,8 @@ const CoachingPages = (() => {
     const picker = document.getElementById('coaching-coach');
     if (!picker) return;
     const isDuo = picker.form.elements.service.value === 'Coaching duo';
-    const choices = isDuo ? [] : openings?.coaches.filter(c => canPreferCoach(openings, c.id, game, focus)) || [];
+    const choices = isDuo ? [] : openings?.coaches.filter(c => canPreferCoach(openings, c.id, game, focus, catalog)) || [];
+    const oldChoices = [...picker.options].map(option => option.value).join(",");
     const selected = picker.dataset.game === game ? picker.value : '';
     picker.dataset.game = game;
     if (picker.options.length !== choices.length + 1 || choices.some((coach, i) =>
@@ -33,6 +35,9 @@ const CoachingPages = (() => {
       }
       requestedCoach = null;
     }
+    if (oldChoices !== [...picker.options].map(option => option.value).join(",")) {
+      picker.form.dispatchEvent(new Event("coach-options"));
+    }
     if (!isDuo && selected && !picker.value && coachSupportsFocus(selected, game, focus)) {
       picker.form.dispatchEvent(new Event('coach-unavailable'));
     }
@@ -42,7 +47,8 @@ const CoachingPages = (() => {
     const field = document.getElementById('application-opening');
     const focus = document.getElementById('coaching-focus')?.value;
     if (field) {
-      const game = document.getElementById('coaching-game').value;
+      const selection = document.getElementById('coaching-game').value;
+      const game = selection === 'Other' ? document.getElementById('coaching-other').value.trim() : selection;
       field.hidden = !document.querySelector(`.game-card [data-availability="${CSS.escape(game)}"]`);
       field.dataset.availability = game;
       updateCoachPicker(game, focus);
@@ -203,6 +209,6 @@ const CoachingPages = (() => {
     document.addEventListener('visibilitychange', refresh);
     window.addEventListener('pageshow', event => { if (event.persisted) refresh(); });
   });
-  return { updateStatus, refresh };
+  return { updateStatus, refresh, setCatalog(items) { catalog = items; } };
 })();
 window.CoachingPages = CoachingPages;
