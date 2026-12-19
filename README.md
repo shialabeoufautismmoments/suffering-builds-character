@@ -969,6 +969,13 @@ and the client app:
 - `/reminders set offsets:24h,1h,15m code:<code>` gives one client a custom
   reminder schedule. `/reminders pause`, `/reminders resume`, and
   `/reminders status` manage or inspect that client's setting.
+- The bot sends the session coach a **direct message** with the client or
+  guest name and the start time in Discord's local and relative time formats.
+  Coach DMs use `DISCORD_REMINDER_OFFSETS_MINUTES` (24 hours and 1 hour by
+  default), even when the client has no Discord account or has paused or
+  customized reminders. A session booked inside the last reminder window
+  gets one DM on the next five-minute check if it hasn't started. The bot
+  never redirects a failed DM to a channel or webhook.
 - The `discord-daily-match-summary` scheduled function posts every active
   client's number of newly logged games from the preceding 24 hours. It posts
   once per local day at `DISCORD_DAILY_SUMMARY_HOUR` in `COACH_TIME_ZONE`.
@@ -1121,6 +1128,19 @@ are accepted as command inputs but are never echoed by the bot's response.
    member receives the reminder. The selected channel and member are stored on
    that meeting, so reminders keep their intended destination even if the
    global default later changes.
+
+   **Link coaches for private reminders.** In **Coach HQ → Clients → Team
+   coaches → Edit**, paste the coach's numeric ID into **Discord user ID**
+   and save. Use **Copy User ID** on their Discord profile with Developer
+   Mode enabled. A username alone won't work. Numeric IDs in the old Discord
+   field also work. Clear the ID field and save to turn off DMs. Coaches
+   should allow direct messages from the bot.
+
+   Under **Business → Finance → Schedule**, set a time and check **Session
+   coach**. By default the session follows the client's assigned coach. Pick
+   another coach for that session or a new weekly series when needed. The
+   selected coach needs a linked ID to receive DMs. Completed, cancelled,
+   and archived-client sessions are skipped.
 
 8. **Test the workflow.** Type part of a client name or map to confirm
    autocomplete, run `/client-stats`, use `/match-log`, and check that the

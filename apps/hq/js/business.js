@@ -59,7 +59,7 @@ UI.renderers.business = function (el) {
     const cl = getClient(s.clientId);
     const isToday = s.date === today && !s.done;
     const who = cl ? UI.escape(cl.name) : (s.source === 'cal' ? `<span class="muted">${UI.escape(s.guestName || 'Cal.com booking')}</span>` : '-');
-    const coach = s.source === 'cal' && (DB.coaches || []).find(item => item.id === s.coachId);
+    const coach = Coaches.forSession(s);
     const detail = [Business.localTime(s), coach && coach.name].filter(Boolean).join(' · ');
     return `<tr style="${isToday ? 'background:var(--accent-soft)' : s.done || s.date < today ? 'opacity:.55' : ''}">
       <td class="muted" style="white-space:nowrap">${UI.fmtDate(s.date)}${s.time ? ' - ' + UI.escape(s.time) : ''}${s.source === 'cal' ? ' <span class="tag" style="padding:0 .35rem" title="Synced from Cal.com">📅</span>' : ''}${s.cancelled ? ' <span class="tag" style="padding:0 .35rem">CANCELLED</span>' : ''}${isToday ? ' <span class="tag accent" style="padding:0 .4rem">TODAY</span>' : ''}${detail ? `<br><small>${UI.escape(detail)}</small>` : ''}</td>
@@ -164,6 +164,13 @@ Business.scheduleEdit = function (id, presetDate) {
   UI.modal(`
     <div class="modal-head"><h2>${s ? 'Edit' : 'Schedule'} Session</h2><button class="close-x" onclick="UI.closeModal()">&times;</button></div>
     <label class="field"><span>Client</span><select id="sc-client">${s && !s.clientId ? '<option value="">Not linked to a client</option>' : ''}${roster.map(c => `<option value="${c.id}" ${selected === c.id ? 'selected' : ''}>${UI.escape(c.name)}${clientIsArchived(c) ? ' (archived)' : ''}</option>`).join('')}</select></label>
+    <label class="field"><span>Session coach</span>
+      <select id="sc-coach">
+        <option value="">Use the client’s assigned coach</option>
+        ${DB.coaches.map(coach => `<option value="${UI.escape(coach.id)}" ${s?.coachId === coach.id ? 'selected' : ''}>${UI.escape(coach.name)}</option>`).join('')}
+      </select>
+      <small class="muted" id="sc-reminder" aria-live="polite"></small>
+    </label>
     <div class="row">
       <label class="field"><span>Date</span><input id="sc-date" type="date" value="${s ? UI.escape(s.date) : (presetDate || UI.today())}" ${s && s.calUid ? 'disabled' : ''}></label>
       <label class="field"><span>Time</span><input id="sc-time" type="time" value="${f('time')}" ${s && s.calUid ? 'disabled' : ''}></label>
@@ -175,15 +182,40 @@ Business.scheduleEdit = function (id, presetDate) {
     <div class="modal-foot"><button class="btn btn-ghost" onclick="UI.closeModal()">Cancel</button>
       <button class="btn btn-primary" onclick="Business.scheduleSave('${id || ''}')">${s ? 'Save' : 'Schedule'}</button></div>`);
   const picker = document.getElementById('sc-client');
-  const showAvailability = () => Sessions.showAvailability(document.getElementById('modal'), picker.value);
-  picker.onchange = showAvailability;
-  showAvailability();
+  const coachPicker = document.getElementById('sc-coach');
+  const time = document.getElementById('sc-time');
+  const showReminder = () => {
+    const coach = Coaches.forSession({ clientId: picker.value, coachId: coachPicker.value });
+    const hint = document.getElementById('sc-reminder');
+    if (!coach) hint.textContent = 'Select a coach for session reminders.';
+    else if (!Coaches.discordIdFor(coach)) hint.textContent = `Add a Discord user ID to ${coach.name}’s profile to enable reminders.`;
+    else hint.textContent = time.value ? `Discord reminders go to ${coach.name} by DM.` : `Set a time to send Discord reminders to ${coach.name}.`;
+  };
+  coachPicker.onchange = showReminder;
+  time.oninput = showReminder;
+  picker.onchange = () => {
+    showReminder();
+    const modal = document.getElementById('modal');
+    if (picker.value) Sessions.showAvailability(modal, picker.value);
+    else modal.querySelector('[data-client-availability]').hidden = true;
+  };
+  picker.onchange();
 };
 Business.scheduleSave = function (id) {
-  const data = { clientId: document.getElementById('sc-client').value, date: document.getElementById('sc-date').value || UI.today(), time: document.getElementById('sc-time').value, notes: document.getElementById('sc-notes').value.trim() };
+  const data = {
+    clientId: document.getElementById('sc-client').value,
+    coachId: document.getElementById('sc-coach').value,
+    date: document.getElementById('sc-date').value || UI.today(),
+    time: document.getElementById('sc-time').value,
+    notes: document.getElementById('sc-notes').value.trim(),
+  };
   const now = new Date().toISOString();
-  if (id) { Object.assign(DB.scheduled.find(x => x.id === id), data, { updatedAt: now }); }
-  else {
+  if (id) {
+    const session = DB.scheduled.find(x => x.id === id);
+    // An imported instant is only valid until the session is rescheduled.
+    if (session.date !== data.date || session.time !== data.time) delete session.startAt;
+    Object.assign(session, data, { updatedAt: now });
+  } else {
     DB.scheduled ||= [];
     const repeat = Math.max(1, Math.min(52, parseInt((document.getElementById('sc-repeat') || {}).value) || 1));
     const recurId = repeat > 1 ? uid() : null;

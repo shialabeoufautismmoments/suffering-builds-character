@@ -85,16 +85,20 @@ Access.addCoachForm = function () {
     <div class="kicker">NEW TEAM PROFILE</div><h2>Add a coach</h2>
     <label class="field"><span>Coach name</span><input id="new-coach-name" required autofocus></label>
     <label class="field"><span>Role or specialty</span><input id="new-coach-role" placeholder="Head coach, tracking specialist..."></label>
+    ${Coaches.discordIdField('new-coach-discord-id')}
     <div class="modal-foot"><button class="btn btn-ghost" type="button" onclick="Access.renderCoachPicker()">Cancel</button><button class="btn btn-primary">Add coach</button></div>
   </form>`;
 };
 
 Access.createCoach = function (event) {
   event.preventDefault();
+  const discordId = Coaches.readDiscordId('new-coach-discord-id');
+  if (discordId === null) return;
   const coach = {
     id: uid(),
     name: document.getElementById('new-coach-name').value.trim(),
     role: document.getElementById('new-coach-role').value.trim(),
+    discordId,
     color: ['#f0a11a', '#55c2ff', '#72d99f', '#c395ff', '#ff7b72'][DB.coaches.length % 5],
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),

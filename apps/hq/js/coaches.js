@@ -3,18 +3,51 @@
    ============================================================================= */
 const Coaches = {};
 
+Coaches.parseDiscordId = function (value) {
+  if (typeof value !== 'string') return '';
+  const id = value.trim().replace(/^<@!?(\d{17,20})>$/, '$1');
+  return /^\d{17,20}$/.test(id) ? id : '';
+};
+
+// Older profiles used one free-form Discord field. An explicitly cleared ID opts out.
+Coaches.discordIdFor = coach => Coaches.parseDiscordId(coach?.discordId ?? coach?.discord);
+
+Coaches.discordIdField = function (id, coach) {
+  return `<label class="field"><span>Discord user ID (optional)</span>
+    <input id="${id}" inputmode="numeric" autocomplete="off" value="${Coaches.discordIdFor(coach)}" placeholder="17–20 digits" oninput="this.setCustomValidity('')">
+    <small class="muted">Enable Developer Mode in Discord, then choose Copy User ID on the coach’s profile. Leave blank to turn off session DMs.</small>
+  </label>`;
+};
+
+Coaches.readDiscordId = function (id) {
+  const input = document.getElementById(id);
+  const value = input.value.trim();
+  const discordId = Coaches.parseDiscordId(value);
+  if (value && !discordId) {
+    input.setCustomValidity('Enter a 17–20 digit Discord user ID or a user mention, or leave this field blank.');
+    input.reportValidity();
+    return null;
+  }
+  return discordId;
+};
+
 Coaches.currency = value => Number(value || 0).toLocaleString('en-CA', {
   style: 'currency', currency: (DB.settings && DB.settings.currency) || 'CAD',
   maximumFractionDigits: 0,
 });
 
+Coaches.forSession = function (session) {
+  const assigned = getClient(session.clientId)?.coachId;
+  return DB.coaches.find(coach => coach.id === session.coachId) || DB.coaches.find(coach => coach.id === assigned);
+};
+
 Coaches.metrics = function (coach) {
   const assignedClients = DB.clients.filter(client => client.coachId === coach.id);
   const clients = assignedClients.filter(client => !clientIsArchived(client));
   const assignedIds = new Set(assignedClients.map(client => client.id));
-  const activeIds = new Set(clients.map(client => client.id));
   const sessions = DB.sessions.filter(session => session.coachId === coach.id || assignedIds.has(session.clientId));
-  const upcoming = DB.scheduled.filter(item => !item.done && (item.coachId === coach.id || activeIds.has(item.clientId)) && item.date >= UI.today());
+  const upcoming = DB.scheduled.filter(item => !item.done && !item.cancelled && !item.hidden && item.date >= UI.today()
+    && !clientIsArchived(getClient(item.clientId)) && Coaches.forSession(item)?.id === coach.id);
   const packages = assignedClients.flatMap(client => client.packages || []);
   const collected = packages.filter(pkg => pkg.paid).reduce((sum, pkg) => sum + Number(pkg.price || 0), 0);
   const outstanding = packages.filter(pkg => !pkg.paid).reduce((sum, pkg) => sum + Number(pkg.price || 0), 0);
@@ -103,7 +136,7 @@ Coaches.card = function (coach, metrics) {
   return `<article class="coach-team-card ${current ? 'current' : ''}">
     <div class="coach-team-head">
       <span class="coach-avatar" style="--coach-color:${UI.escape(coach.color || '#e8833a')}">${UI.escape(Access.initials(coach.name))}</span>
-      <div><h2>${UI.escape(coach.name)}</h2><p>${UI.escape(coach.role || 'Coach')}</p></div>
+      <div><h2>${UI.escape(coach.name)}</h2><p>${UI.escape(coach.role || 'Coach')}${Coaches.discordIdFor(coach) ? ' · Discord linked' : ''}</p></div>
       ${current ? '<span class="pill good">CURRENT</span>' : ''}
     </div>
     <div class="coach-team-metrics">
@@ -136,8 +169,9 @@ Coaches.edit = function (id = '') {
     <label class="field"><span>Role or specialty</span><input id="coach-role" value="${UI.escape(coach && coach.role || '')}" placeholder="Head coach, tracking specialist..."></label>
     <div class="row">
       <label class="field"><span>Email (optional)</span><input id="coach-email" type="email" value="${UI.escape(coach && coach.email || '')}"></label>
-      <label class="field"><span>Discord (optional)</span><input id="coach-discord" value="${UI.escape(coach && coach.discord || '')}"></label>
+      <label class="field"><span>Discord username (optional)</span><input id="coach-discord" value="${UI.escape(coach && coach.discord || '')}"></label>
     </div>
+    ${Coaches.discordIdField('coach-discord-id', coach)}
     <label class="field"><span>Profile colour</span><input id="coach-color" type="color" value="${UI.escape(color)}" oninput="Coaches.preview()"></label>
     ${Cal.isRemote() ? `<div class="divider"></div>
     <h3 style="font-size:.92rem;margin-bottom:.5rem">Online booking (Cal.com)</h3>
@@ -164,6 +198,8 @@ Coaches.preview = function () {
 Coaches.save = async function (id = '') {
   const name = document.getElementById('coach-name').value.trim();
   if (!name) return UI.toast('Coach name is required.', 'bad');
+  const discordId = Coaches.readDiscordId('coach-discord-id');
+  if (discordId === null) return;
   const linkField = document.getElementById('coach-calLink');
   const publicField = document.getElementById('coach-publicCoachId');
   const apiKey = (document.getElementById('coach-calKey') || { value: '' }).value.trim();
@@ -178,6 +214,7 @@ Coaches.save = async function (id = '') {
     role: document.getElementById('coach-role').value.trim(),
     email: document.getElementById('coach-email').value.trim(),
     discord: document.getElementById('coach-discord').value.trim(),
+    discordId,
     color: document.getElementById('coach-color').value,
     ...(linkField ? { calLink } : {}),
     ...(publicField ? { publicCoachId: publicField.value } : {}),
