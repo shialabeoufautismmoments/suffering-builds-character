@@ -4,15 +4,16 @@
   "services": [
     {
       "enabled": true,
-      "ctaLabel": "Apply for mechanics",
-      "bestFor": "Players in any game who know which play to make but struggle to execute it consistently.",
-      "name": "Mechanics coaching",
-      "support": "Review your aim and movement, then practice the shots you miss most often.",
+      "ctaLabel": "Apply for tank coaching",
+      "bestFor": "Tank players who struggle to climb.",
+      "price": "$20",
+      "name": "Overwatch Tank Coaching",
+      "support": "",
       "sourceType": "Manual",
       "format": "Individual coaching",
-      "id": "mechanics",
-      "features": "Tracking and flicks\nCrosshair placement\nMovement while aiming",
-      "ctaUrl": "index.html?focus=mechanics&service=individual#coaching-intake"
+      "id": "owtank",
+      "features": "",
+      "ctaUrl": "index.html?focus=owtank&service=individual#coaching-intake"
     },
     {
       "enabled": true,
