@@ -3,6 +3,7 @@ import { OVERWATCH_CATALOG } from "../../apps/shared/overwatch-catalog.mjs";
 import { countLabel, parseSessionCount } from "../../apps/shared/session-count.mjs";
 import { assignedCoachIds, clientOffers } from "../lib/client-purchases.mjs";
 import { acceptedPolicies } from "../lib/policies.mjs";
+import { notifySessionRequests } from "../lib/session-request-notifications.mjs";
 
 const json = (body, status = 200) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -365,6 +366,7 @@ function sessionRequestError(input, offers) {
   return input.consent === true ? "" : "Agree to the terms and cancellation policy before paying.";
 }
 
+// Returns the request if it was added. A repeat of a saved one is ignored.
 function applySessionRequest(client, input, offers) {
   client.sessionRequests ||= [];
   const id = typeof input.id === "string" && /^[\w-]{1,80}$/.test(input.id) ? input.id : uid();
@@ -373,7 +375,7 @@ function applySessionRequest(client, input, offers) {
   const preferredTimes = clean(input.preferredTimes, 300).trim();
   const offer = offers.find(item => item.id === input.packageId);
   if (!message && !preferredTimes && !offer) return;
-  client.sessionRequests.push({
+  const request = {
     id,
     message,
     preferredTimes,
@@ -385,8 +387,12 @@ function applySessionRequest(client, input, offers) {
     } : {}),
     status: "open",
     source: "client-app",
-    createdAt: new Date().toISOString()
-  });
+    createdAt: new Date().toISOString(),
+    // A purchase has its own alert, sent once Stripe confirms the payment.
+    notifyCoaches: !offer && !client.archivedAt
+  };
+  client.sessionRequests.push(request);
+  return request;
 }
 
 function applyClientNote(client, input) {
@@ -533,7 +539,7 @@ export default async (request) => {
     (changes.goalCheckIns || []).slice(0, 50).forEach(item => applyGoal(client, item));
     (changes.vodWatched || []).slice(0, 25).forEach(item => applyVodWatched(workspace, client, item));
     (changes.vodReplies || []).slice(0, 50).forEach(item => applyVodReply(workspace, client, item));
-    requests.forEach(item => applySessionRequest(client, item, offers));
+    const added = requests.map(item => applySessionRequest(client, item, offers)).filter(Boolean);
     (changes.clientNotes || []).slice(0, 10).forEach(item => applyClientNote(client, item));
     (changes.sessionFeedback || []).slice(0, 10).forEach(item => applySessionFeedback(workspace, client, item));
     if (changes.avatar) applyAvatar(client, changes.avatar);
@@ -550,6 +556,7 @@ export default async (request) => {
     if (!workspaceRecord?.etag) return json({ error: "The workspace could not be locked for a safe update." }, 409);
     const write = await workspaceStorage.setJSON(key, workspace, { onlyIfMatch: workspaceRecord.etag });
     if (!write.modified) return json({ error: "The workspace changed while syncing. Please retry." }, 409);
+    await notifySessionRequests(added.filter(item => item.notifyCoaches).map(item => ({ client, request: item })), { store: workspaceStorage });
     return json({ data: clientView(workspace, client, offers) });
   }
 
