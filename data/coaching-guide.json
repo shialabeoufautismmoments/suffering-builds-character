@@ -15,37 +15,13 @@
       "applicationFormat": "Individual coaching",
       "price": "$20 USD",
       "name": "Overwatch Tank Coaching",
+      "featured": true,
       "support": "Santana will work with you for an hour to work on your tank gameplay and gamesense.",
       "sourceType": "Manual",
       "id": "owtank",
       "features": "",
       "coachIds": [
         "santana"
-      ]
-    },
-    {
-      "games": [
-        "Overwatch"
-      ],
-      "enabled": true,
-      "ctaLabel": "Book development plan",
-      "bestFor": "Players looking to push their improvement to the next level.",
-      "sourceName": "Overwatch Bootcamp Bundle",
-      "focuses": [
-        "Both"
-      ],
-      "applicationFormat": "Individual coaching",
-      "price": "$200 USD",
-      "name": "Overwatch Bootcamp",
-      "featured": true,
-      "support": "2 sessions a week, one gamesense, one mechanics.",
-      "sourceType": "Duo Coaching",
-      "format": "2 months of active coaching",
-      "id": "overwatchbundle",
-      "features": "1 gamesense session/week\n1 mechanics session/week\n",
-      "coachIds": [
-        "psev",
-        "ash"
       ]
     },
     {
@@ -84,6 +60,31 @@
       "id": "duo",
       "features": "Mechanics and aim development\nGamesense, positioning and fight timing\nCoordinated feedback from both coaches",
       "ctaUrl": "index.html?game=Overwatch&focus=both&service=duo#coaching-intake"
+    },
+    {
+      "games": [
+        "Overwatch"
+      ],
+      "enabled": true,
+      "ctaLabel": "Book development plan",
+      "bestFor": "Players looking to push their improvement to the next level.",
+      "sourceName": "Overwatch Bootcamp Bundle",
+      "focuses": [
+        "Both"
+      ],
+      "applicationFormat": "Individual coaching",
+      "price": "$200 USD",
+      "name": "Overwatch Bootcamp",
+      "featured": false,
+      "support": "2 sessions a week, one gamesense, one mechanics.",
+      "sourceType": "Duo Coaching",
+      "format": "2 months of active coaching",
+      "id": "overwatchbundle",
+      "features": "1 gamesense session/week\n1 mechanics session/week\n",
+      "coachIds": [
+        "psev",
+        "ash"
+      ]
     },
     {
       "enabled": false,
