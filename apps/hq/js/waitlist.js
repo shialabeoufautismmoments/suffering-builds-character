@@ -25,6 +25,14 @@ Waitlist.packageLabel = lead => [lead.packageName, lead.packagePrice,
   ...(lead.packageDiscounts || []).map(step => `${step.percentOff}% off ${step.sessions} or more`)].join(' · ');
 // Stripe's count is what the player paid for. The form's count is only a request until then.
 Waitlist.sessionCount = lead => Waitlist.isPaid(lead) ? +lead.payment.sessions || 1 : +lead.sessionCount || 1;
+// What a converted lead receives. A package sold once at a flat price takes its name and sessions from
+// the template linked to it under Finance.
+Waitlist.purchase = function (lead) {
+  const template = lead.packageId && !/\/session/i.test(lead.packagePrice || '') &&
+    (DB.packageTemplates || []).find(item => item.websitePackageId === lead.packageId);
+  return template ? { name: template.name, total: +template.total || 1, templateId: template.id }
+    : { name: lead.packageName, total: Waitlist.sessionCount(lead) };
+};
 Waitlist.isPaid = lead => ['paid', 'partly refunded', 'refunded', 'disputed'].includes(lead?.payment?.status);
 Waitlist.copyPaymentLink = async function (id) {
   try { await navigator.clipboard.writeText(Waitlist.find(id).paymentUrl); UI.toast('Booking link copied.', 'good'); }
@@ -168,6 +176,7 @@ Waitlist.card = function (lead) {
         ${lead.preferredCoachName ? `<span>Preferred coach: ${UI.escape(lead.preferredCoachName)}</span>` : ''}
         ${lead.packageName ? `<span>${UI.escape(Waitlist.packageLabel(lead))}</span>` : ''}
         ${lead.payment ? `<span><b>${UI.escape(Waitlist.paymentLabel(lead))}</b></span>` : ''}
+        ${Waitlist.purchase(lead).templateId ? `<span>Gets ${UI.escape(Waitlist.purchase(lead).name)}: ${Waitlist.purchase(lead).total} sessions</span>` : ''}
         ${lead.service ? `<span>${UI.escape(lead.service)}</span>` : ''}
         ${lead.sessionCount > 1 && !Waitlist.isPaid(lead) ? `<span>${+lead.sessionCount} sessions requested</span>` : ''}
         ${lead.role ? `<span>${UI.escape(lead.role)}</span>` : ''}
@@ -298,7 +307,7 @@ Waitlist.convert = function (id) {
   if ((lead.status || 'New') === 'Booked') return UI.toast('This lead has already been converted.', 'bad');
   const name = lead.name || lead.discord || 'New Client';
   const paid = lead.payment?.status === 'paid';
-  const count = Waitlist.sessionCount(lead);
+  const { total: count, ...purchase } = paid ? Waitlist.purchase(lead) : { total: Waitlist.sessionCount(lead) };
   const summary = paid ? ` They’ll start with ${count} prepaid session${count === 1 ? '' : 's'}.` : '';
   UI.confirm(`Convert "${name}" to an active client and mark the lead as booked?${summary}`, async () => {
     const coachId = lead.assignedCoachId || Access.currentCoachId || '';
@@ -312,14 +321,14 @@ Waitlist.convert = function (id) {
     };
     if (paid) {
       client.packages = [{
-        id: uid(), name: lead.packageName, total: count, used: 0,
+        id: uid(), ...purchase, total: count, used: 0,
         price: lead.payment.amount / 100, paid: true, date: UI.today(),
       }];
     }
     if (paid || count > 1) {
       // Times the player already picked on Cal.com count toward this through the lead ID.
       client.sessionRequests = [{
-        id: `lead-${id}`, leadId: id, status: 'open', source: 'website', sessionCount: count, service: lead.service || '',
+        id: `lead-${id}`, leadId: id, status: 'open', source: 'website', sessionCount: Math.min(count, 52), service: lead.service || '',
         preferredTimes: lead.availability || '', message: '', createdAt: client.createdAt,
       }];
     }

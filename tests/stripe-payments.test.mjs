@@ -584,6 +584,47 @@ test("a client gets the same discount, at the price on their screen", async t =>
   assert.deepEqual([bought.total, bought.price], [10, 200]);
 });
 
+test("a client who buys the Bootcamp gets its linked template and every session in it", async t => {
+  const world = setup(t);
+  const packageTemplates = [{ id: "t1", name: "Bootcamp", total: 8, price: 200, websitePackageId: "guide:overwatchbundle" },
+    { id: "t2", name: "Wrong", total: 30, websitePackageId: "duo:psev+ash" }];
+  setWorkspace(world, { coaches: team, clients: [player], packageTemplates });
+  const before = readWorkspace(world);
+  const offers = (await view()).client.offers;
+  assert.deepEqual(offers.map(offer => offer.template?.total), [undefined, 8, undefined], "a per-session package keeps its own count");
+
+  const saved = await buy({ packageId: "guide:overwatchbundle", unitAmount: 20000, sessionCount: 1 });
+  assert.equal(saved.data.client.sessionRequests[0].sessionsIncluded, 8);
+  // What they were sold doesn't change if a coach edits the template before they pay.
+  const edited = readWorkspace(world);
+  edited.packageTemplates[0].total = 2;
+  setWorkspace(world, edited);
+  await pay("r1");
+  assert.deepEqual(line(world.creates[0]), ["1", "20000", null, null]);
+  world.finish("cs_test_1");
+  await completed(world, "cs_test_1");
+  await completed(world, "cs_test_1", { id: "evt_again" });
+
+  const check = () => {
+    const [client] = readWorkspace(world).clients;
+    assert.equal(client.packages.length, 1);
+    const { name, total, used, price, paid, templateId } = client.packages[0];
+    assert.deepEqual([name, total, used, price, paid, templateId], ["[TEST] Bootcamp", 8, 0, 200, true, "t1"]);
+    assert.equal(client.sessionRequests.find(item => item.id === "r1").sessionCount, 8);
+  };
+  check();
+  assert.equal((await view()).client.sessionsRemaining, 8);
+  assert.equal(world.posts[0].fields.find(field => field.name === "Sessions").value, "8");
+
+  // An HQ tab that still has the unpaid request.
+  const stale = { ...before, clients: [{ ...player, sessionRequests: [{ ...edited.clients[0].sessionRequests[0] }] }] };
+  await coachWorkspace(new Request(`${site}/api/coach-workspace`, {
+    method: "PUT", headers: { Authorization: "Bearer " + createSession() },
+    body: JSON.stringify({ data: stale, baseRevision: readWorkspace(world).cloud.revision }),
+  }));
+  check();
+});
+
 test("a purchase needs a current price, a valid count and consent", async t => {
   const world = setup(t);
   setWorkspace(world, { coaches: team, clients: [player] });

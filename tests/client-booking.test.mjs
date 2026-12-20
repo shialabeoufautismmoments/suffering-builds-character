@@ -105,6 +105,25 @@ test("a discount shows with its package and applies from the right number of ses
   assert.match(booking.history(), /Pay \$170 USD/);
 });
 
+test("a package sold once shows the sessions in it, and its count doesn't carry over", async () => {
+  const camp = { ...pack, id: "guide:camp", name: "Bootcamp", unitAmount: 20000, template: { id: "t1", name: "Bootcamp", total: 8 } };
+  const { booking, picked, fields, requests } = harness([camp, tank]);
+  assert.match(booking.render(), /<small>\$200 USD · 8 sessions<\/small>/);
+  picked.value = camp.id;
+  booking.update(true);
+  assert.deepEqual([fields["sr-count"].value, fields["sr-count"].disabled, fields["sr-total"].textContent], [8, true, "8 sessions for $200 USD"]);
+  picked.value = tank.id;
+  booking.update(true);
+  assert.equal(fields["sr-total"].textContent, "1 session × $20 USD = $20 USD");
+  picked.value = camp.id;
+  booking.update(true);
+  await booking.submit(event);
+  assert.deepEqual([requests[0].sessionCount, requests[0].unitAmount], [1, 20000]);
+  requests[0].sessionsIncluded = 8;
+  assert.match(booking.history(), /8 sessions · Package/);
+  assert.match(booking.history(), /Pay \$200 USD/);
+});
+
 test("a purchase is saved, then opens Stripe, and can be finished later", async () => {
   const { booking, picked, requests, payments, redirects } = harness();
   picked.value = tank.id;

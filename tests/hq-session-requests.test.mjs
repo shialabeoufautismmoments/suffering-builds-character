@@ -80,3 +80,44 @@ test('converting a paid lead keeps every session, counting times already booked 
   assert.deepEqual([quote.packages, quote.sessionRequests[0].sessionCount], [undefined, 3]);
   assert.equal(single.sessionRequests, undefined);
 });
+
+test('a paid lead for a linked website package gets its template, and nothing else does', async () => {
+  const { DB, Business, Waitlist } = harness();
+  DB.packageTemplates.push({ id: 't1', name: 'Bootcamp', total: 8, price: 200, websitePackageId: 'guide:camp' });
+  const lead = { discord: 'x', packageId: 'guide:camp', packageName: 'Overwatch Bootcamp · psev / Ash', packagePrice: '$200 USD', assignedCoachId: 'a', sessionCount: 1 };
+  const payment = { status: 'paid', sessions: 1, amount: 18000, currency: 'usd' };
+  DB.leads.push({ ...lead, id: 'paid', payment }, { ...lead, id: 'unpaid' }, { ...lead, id: 'other', packageId: 'guide:else', payment },
+    { ...lead, id: 'counted', packagePrice: '$25 USD/Session', payment: { ...payment, sessions: 3 } });
+  assert.match(Waitlist.card(Waitlist.find('paid')), /Gets Bootcamp: 8 sessions/);
+  assert.doesNotMatch(Waitlist.card(Waitlist.find('other')), /Gets /);
+  for (const id of ['paid', 'unpaid', 'other', 'counted']) await Waitlist.convert(id);
+  const [paid, unpaid, other, counted] = DB.clients;
+  const { name, total, used, price, paid: isPaid, templateId } = paid.packages[0];
+  assert.deepEqual([name, total, used, price, isPaid, templateId], ['Bootcamp', 8, 0, 180, true, 't1'], 'the price is what Stripe charged');
+  assert.equal(Business.requestRemaining(paid.sessionRequests[0]), 8);
+  assert.equal(unpaid.packages, undefined);
+  assert.deepEqual([other.packages[0].name, other.packages[0].total], [lead.packageName, 1]);
+  assert.deepEqual([counted.packages[0].total, counted.packages[0].templateId], [3, undefined]);
+});
+
+test('a template links to one website package, and keeps its link when the list is down', async () => {
+  const { DB, Business, field, toasts } = harness();
+  const save = (values, id = '') => {
+    for (const [key, value] of Object.entries({ name: 'Bootcamp', total: '8', price: '200', description: '', website: '', ...values })) field(`pt-${key}`).value = value;
+    Business.templateSave(id);
+  };
+  Business.websitePackages = async () => [{ id: 'guide:camp', name: 'Overwatch <Bootcamp>', price: '$200 USD' }];
+  await Business.templateEdit();
+  assert.match(field('modal').innerHTML, /<option value="guide:camp" >Overwatch &lt;Bootcamp&gt; · \$200 USD<\/option>/);
+  save({ website: 'guide:camp' });
+  const [template] = DB.packageTemplates;
+  assert.equal(template.websitePackageId, 'guide:camp');
+  save({ name: 'Copy', website: 'guide:camp' });
+  assert.equal(DB.packageTemplates.length, 1);
+  assert.match(toasts.at(-1), /"Bootcamp" is already linked/);
+  Business.websitePackages = async () => { throw new Error('offline'); };
+  await Business.templateEdit(template.id);
+  assert.match(field('modal').innerHTML, /<option value="guide:camp" selected>/);
+  save({ website: 'guide:camp', total: '16' }, template.id);
+  assert.deepEqual([template.total, template.websitePackageId], [16, 'guide:camp']);
+});

@@ -916,6 +916,12 @@ the coach will message them on Discord.
   recalculate a discount, so a discounted package keeps the number chosen on the
   form. A lead keeps the discounts it was offered, and changing its number of
   sessions in **Leads → Open** applies the matching one.
+- **Packages with several sessions:** a flat price such as `$200 USD` doesn't say
+  how many sessions it includes. In **Coach HQ → Business → Finance → Package
+  Templates**, edit the template and choose the **Website package**. A client who
+  buys it in the client app gets the template's name and sessions as soon as
+  Stripe confirms the payment. A new player gets them when a coach converts the
+  paid lead. Without a link, the purchase counts as one session.
 - **Clients buying more:** the client app's **Sessions** page sells the same
   packages at the same prices for the client's game. A coach who isn't accepting
   new clients is still offered to their own clients. Once Stripe confirms the

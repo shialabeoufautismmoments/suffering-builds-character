@@ -21,6 +21,7 @@ const Booking = {
     if (!offers.length) return '';
     const detail = offer => [
       `${this.money(offer.unitAmount)}${offer.maximum > 1 ? ' a session' : ''}`,
+      offer.template && this.countLabel(offer.template.total),
       offer.minimum > 1 && `${offer.minimum} session minimum`,
       offer.coachNames.length && `with ${offer.coachNames.join(' or ')}`,
       ...(offer.discounts || []).map(step => `${step.percentOff}% off ${step.sessions} or more`),
@@ -39,6 +40,8 @@ const Booking = {
   count() {
     const value = document.getElementById('sr-count').valueAsNumber;
     const { minimum = 1, maximum = 52 } = this.selectedOffer() || {};
+    // A package sold once. The box shows how many sessions are in it.
+    if (maximum === 1) return 1;
     return Number.isInteger(value) && value >= minimum && value <= maximum ? value : 0;
   },
 
@@ -46,11 +49,14 @@ const Booking = {
     const offer = this.selectedOffer();
     const field = document.getElementById('sr-count');
     const { minimum = 1, maximum = 52 } = offer || {};
+    const included = offer?.template?.total;
+    const wasFixed = field.disabled;
     Object.assign(field, { min: minimum, max: maximum, disabled: maximum === 1 });
-    if (changedOffer && (maximum === 1 || !(field.valueAsNumber >= minimum))) field.value = minimum;
+    if (changedOffer && (maximum === 1 || wasFixed || !(field.valueAsNumber >= minimum))) field.value = included || minimum;
     const count = this.count();
     const { unitAmount, percentOff } = offer ? this.price(offer, count) : {};
     document.getElementById('sr-total').textContent = !count ? `Choose between ${minimum} and ${maximum} sessions.`
+      : included ? `${this.countLabel(included)} for ${this.money(unitAmount)}`
       : offer ? `${this.countLabel(count)} × ${this.money(unitAmount)} = ${this.money(unitAmount * count)}${percentOff ? ` (${percentOff}% off)` : ''}`
       : 'Your coach will confirm the schedule.';
     document.getElementById('sr-terms').hidden = !offer;
@@ -69,7 +75,7 @@ const Booking = {
         : r.scheduledCount ? `${r.scheduledCount} of ${count} scheduled` : 'Waiting on coach';
       return `<div class="list-row-block">
         <div class="split">
-          <div><b>${E([this.countLabel(count), r.packageName].filter(Boolean).join(' · '))}</b>
+          <div><b>${E([this.countLabel(r.paidAt ? count : r.sessionsIncluded || count), r.packageName].filter(Boolean).join(' · '))}</b>
             ${r.paidAt ? '<span class="good"> · Paid</span>' : ''}
             ${r.preferredTimes ? `<div>${E(r.preferredTimes)}</div>` : ''}
             ${r.message ? `<div class="muted small">${E(r.message)}</div>` : ''}
