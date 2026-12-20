@@ -3,35 +3,72 @@
   "intro": "Choose mechanics, gamesense or both for any game. Book a session with a listed price right away, or send a request and let our team match you.",
   "services": [
     {
+      "games": [
+        "Overwatch"
+      ],
       "enabled": true,
       "ctaLabel": "Book tank coaching",
       "bestFor": "Tank players who struggle to climb.",
-      "price": "$20 USD/Session",
+      "focuses": [
+        "Gamesense"
+      ],
+      "applicationFormat": "Individual coaching",
+      "price": "$20 USD",
       "name": "Overwatch Tank Coaching",
       "support": "Santana will work with you for an hour to work on your tank gameplay and gamesense.",
       "sourceType": "Manual",
       "id": "owtank",
       "features": "",
-      "applicationFormat": "Individual coaching",
-      "games": ["Overwatch"],
-      "focuses": ["Gamesense"],
-      "coachIds": ["santana"]
+      "coachIds": [
+        "santana"
+      ]
     },
     {
+      "games": [
+        "Overwatch"
+      ],
+      "enabled": true,
+      "ctaLabel": "Book development plan",
+      "bestFor": "Players looking to push their improvement to the next level.",
+      "sourceName": "Overwatch Bootcamp Bundle",
+      "focuses": [
+        "Both"
+      ],
+      "applicationFormat": "Monthly development plan",
+      "price": "$200 USD",
+      "name": "Overwatch Bootcamp",
+      "featured": true,
+      "support": "2 sessions a week, one gamesense, one mechanics.",
+      "sourceType": "Duo Coaching",
+      "format": "2 months of active coaching",
+      "id": "overwatchbundle",
+      "features": "1 gamesense session/week\n1 mechanics session/week\n",
+      "coachIds": [
+        "psev",
+        "ash"
+      ]
+    },
+    {
+      "games": [
+        "Deadlock"
+      ],
       "enabled": true,
       "ctaLabel": "Book gamesense",
       "bestFor": "Players wanting to improve their gamesense in Deadlock with coach Eff0rt.",
-      "price": "$15 USD/Session",
+      "focuses": [
+        "Gamesense"
+      ],
+      "applicationFormat": "Individual coaching",
+      "price": "$15 USD",
       "name": "Deadlock Gamesense Coaching",
       "featured": true,
       "support": "Eff0rt will review your Deadlock gameplay and help you improve it over the course of an hour.",
       "sourceType": "Manual",
       "id": "dlgamesense",
       "features": "",
-      "applicationFormat": "Individual coaching",
-      "games": ["Deadlock"],
-      "focuses": ["Gamesense"],
-      "coachIds": ["effort"]
+      "coachIds": [
+        "effort"
+      ]
     },
     {
       "enabled": true,
@@ -116,8 +153,8 @@
       "enabled": true
     }
   ],
-  "closingHeading": "Still not sure which option fits?",
-  "closingText": "Choose “Help me choose” on the booking form and describe what you want to improve. The coaching team will recommend the most useful path instead of pushing you into the largest package.",
-  "closingLabel": "Find My Coaching Fit",
-  "closingUrl": "index.html#coaching-intake"
+  "closingHeading": "",
+  "closingText": "",
+  "closingLabel": "",
+  "closingUrl": ""
 }
