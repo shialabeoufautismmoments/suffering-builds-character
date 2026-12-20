@@ -501,6 +501,7 @@ test("a flat package is sold once, with the refund rule for each of its sessions
 
 /* -- Clients buying more sessions -------------------------------------------- */
 const code = "HONE-1";
+const campPrice = oneTimeCharge(catalog.find(item => item.id === "guide:overwatchbundle")).unitAmount;
 const player = { id: "c1", name: "Player", clientCode: code, game: "Overwatch 2", coachId: "hq1", coachIds: ["hq1", "hq2"], discord: "player" };
 const team = [{ id: "hq1", name: "Santana", publicCoachId: "santana" }, { id: "hq2", name: "psev" }];
 const readWorkspace = world => JSON.parse(world.blobs.get("/fixture/site:coachsbc-workspace/shared/team-workspace-v2").body);
@@ -523,7 +524,7 @@ test("clients are offered the public packages for their game and coaches", async
   const { client } = await view();
   assert.deepEqual(client.assignedCoachNames, ["Santana", "psev"]);
   assert.deepEqual(client.offers.map(offer => [offer.id, offer.unitAmount, offer.minimum, offer.maximum, offer.coachNames, offer.coachId]), [
-    ["guide:owtank", 2000, 1, 52, ["Santana"], "hq1"], ["guide:overwatchbundle", 20000, 1, 1, ["psev"], "hq2"], ["duo:psev+ash", 2500, 2, 52, [], ""],
+    ["guide:owtank", 2000, 1, 52, ["Santana"], "hq1"], ["guide:overwatchbundle", campPrice, 1, 1, ["psev"], "hq2"], ["duo:psev+ash", 2500, 2, 52, [], ""],
   ]);
   // Not their coach, and not open to new players.
   setWorkspace(world, { coaches: team, clients: [{ ...player, coachId: "hq2", coachIds: ["hq2"] }] });
