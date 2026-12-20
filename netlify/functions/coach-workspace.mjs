@@ -24,7 +24,9 @@ export function preservePurchases(next, current) {
       if (!request.purchasePackage) continue;
       const copy = (client.sessionRequests ||= []).find(item => item.id === request.id);
       if (!copy) client.sessionRequests.push(request);
-      else if (request.paidAt && !copy.paidAt) Object.assign(copy, { paidAt: request.paidAt, status: request.status });
+      else if (request.paidAt && !copy.paidAt) {
+        Object.assign(copy, { paidAt: request.paidAt, status: request.status, sessionCount: request.sessionCount });
+      }
     }
   }
 }

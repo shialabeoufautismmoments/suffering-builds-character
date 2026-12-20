@@ -181,7 +181,8 @@ function clientView(workspace, client, offers) {
         scheduledCount: (workspace.scheduled || []).filter(item => !item.cancelled &&
           (item.requestId === request.id || (request.leadId && item.leadId === request.leadId))).length,
         ...(request.purchasePackage ? {
-          purchasePackage: true, packageName: request.packageName, unitAmount: request.unitAmount, paidAt: request.paidAt || ""
+          purchasePackage: true, packageName: request.packageName, unitAmount: request.unitAmount, paidAt: request.paidAt || "",
+          ...(request.template ? { sessionsIncluded: request.template.total } : {})
         } : {})
       })),
       clientNotes: client.clientNotes || [],
@@ -386,7 +387,7 @@ function applySessionRequest(client, input, offers) {
     // Coaches see a purchase as ready to schedule once Stripe confirms the payment.
     ...(offer ? {
       purchasePackage: true, packageId: offer.id, packageName: offer.name, service: offer.service,
-      unitAmount, ...(percentOff ? { percentOff } : {}), coachId: offer.coachId, acceptedPolicies: acceptedPolicies(),
+      unitAmount, ...(percentOff ? { percentOff } : {}), ...(offer.template ? { template: offer.template } : {}), coachId: offer.coachId, acceptedPolicies: acceptedPolicies(),
     } : {}),
     status: "open",
     source: "client-app",

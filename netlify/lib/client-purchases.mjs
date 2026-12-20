@@ -22,6 +22,12 @@ const gameName = value => normal(value).replace(/^overwatch 2$/, "overwatch");
 export const assignedCoachIds = client =>
   [...new Set([client?.coachId, ...(Array.isArray(client?.coachIds) ? client.coachIds : [])].filter(Boolean))];
 
+// Coaches link a template to a package sold once at a flat price, which says how many sessions it includes.
+function linkedTemplate(workspace, item, charge) {
+  const template = !charge.perSession && (workspace.packageTemplates || []).find(({ websitePackageId }) => websitePackageId === item.id);
+  return template && Number(template.total) >= 1 ? { id: template.id, name: template.name, total: Math.floor(template.total) } : null;
+}
+
 /* -- What a client can buy --------------------------------------------------- */
 // Uses the public price list. A coach who is full for new players stays available to their own clients.
 export async function clientOffers(workspace, client) {
@@ -44,11 +50,12 @@ export async function clientOffers(workspace, client) {
   return items.flatMap(({ item, charge }) => {
     const coaches = openings.coaches.filter(coach => item.coachIds.includes(coach.id) && (isOwn(coach) || isOpen(coach)));
     if (item.coachIds.length && !coaches.length) return [];
+    const template = linkedTemplate(workspace, item, charge);
     return [{
       id: item.id, name: item.name, service: item.service, coachNames: coaches.map(coach => coach.name),
       coachId: coaches.length === 1 && profileOf(coaches[0])?.id || "",
       unitAmount: charge.unitAmount, minimum: charge.minimum, maximum: charge.perSession ? MAX_SESSIONS : 1,
-      discounts: item.discounts,
+      discounts: item.discounts, ...(template ? { template } : {}),
     }];
   });
 }
@@ -123,18 +130,21 @@ export async function saveClientPurchase(session) {
     const now = new Date().toISOString();
     const request = client.sessionRequests?.find(item => item.id === order.requestId);
     const id = `stripe-${session.id}`;
+    const template = request?.template;
+    const sessions = template?.total || payment.sessions;
     const saved = client.packages?.find(item => item.id === id);
     const fields = { paid: true, status, price: (payment.amount - refunded) / 100 };
     if (saved && Object.keys(fields).every(key => saved[key] === fields[key])) return payment;
     const item = saved || {
-      id, stripeSessionId: session.id, name: `${payment.test ? "[TEST] " : ""}${request?.packageName || "Coaching sessions"}`,
-      total: payment.sessions, used: 0, date: now.slice(0, 10),
+      id, stripeSessionId: session.id, name: `${payment.test ? "[TEST] " : ""}${template?.name || request?.packageName || "Coaching sessions"}`,
+      ...(template ? { templateId: template.id } : {}), total: sessions, used: 0, date: now.slice(0, 10),
     };
     Object.assign(item, fields);
     // A full refund leaves nothing to schedule. After a partial one, the coach sets the new total.
     if (status === "refunded") item.total = Number(item.used) || 0;
     if (!saved) (client.packages ||= []).push(item);
-    if (request && !request.paidAt) Object.assign(request, { paidAt: now, status: "open" });
+    // From here on the count is what's left to schedule, not what Stripe charged for.
+    if (request && !request.paidAt) Object.assign(request, { paidAt: now, status: "open", sessionCount: Math.min(sessions, MAX_SESSIONS) });
     if (request && status === "refunded" && request.status === "open") Object.assign(request, { status: "dismissed", resolvedAt: now });
     client.updatedAt = now;
     workspace.cloud = { ...workspace.cloud, revision: Number(workspace.cloud?.revision || 0) + 1, updatedAt: now };
@@ -144,7 +154,7 @@ export async function saveClientPurchase(session) {
     if (!write?.modified || !write.etag) continue;
 
     await announce(`${payment.test ? "[TEST] " : ""}${paymentTitle(status, "Client bought sessions")} — ${client.name}`, {
-      Package: request?.packageName, Amount: money(payment.amount, payment.currency), Sessions: payment.sessions,
+      Package: request?.packageName, Amount: money(payment.amount, payment.currency), Sessions: sessions,
       Discord: client.discord, "Preferred times": request?.preferredTimes, Message: request?.message,
     }, `client order ${orderId}`, hqUrl("view=today"));
     return payment;

@@ -33,7 +33,7 @@ Business.templatesHtml = function (client) {
       <button class="btn btn-sm btn-primary" onclick="Business.templateEdit()">+ New Template</button></div>
     ${templates.length ? `<div class="package-template-grid">${templates.map(t => `
       <div class="package-template">
-        <div><b>${UI.escape(t.name)}</b><div class="muted" style="font-size:.76rem">${Math.max(0, +t.total || 0)} sessions - ${Business.money(t.price)}${t.description ? ` - ${UI.escape(t.description)}` : ''}</div></div>
+        <div><b>${UI.escape(t.name)}</b><div class="muted" style="font-size:.76rem">${Math.max(0, +t.total || 0)} sessions - ${Business.money(t.price)}${t.description ? ` - ${UI.escape(t.description)}` : ''}${t.websitePackageId ? ' - Linked to the website' : ''}</div></div>
         <div class="flex gap-sm wrap">
           <button class="btn btn-xs btn-primary" onclick="Business.templateApply('${t.id}')" ${client ? '' : 'disabled'}>Apply${client ? ` to ${UI.escape(client.name)}` : ''}</button>
           <button class="btn btn-xs btn-ghost" onclick="Business.templateEdit('${t.id}')">Edit</button>
@@ -342,8 +342,19 @@ Business.pkgRemove = function (id) { const c = activeClient(); c.packages = (c.p
 Business.togglePaid = function (id) { const c = activeClient(); const p = (c.packages || []).find(x => x.id === id); p.paid = !p.paid; saveDB(); UI.refresh(); };
 Business.useDelta = function (id, d) { const c = activeClient(); const p = (c.packages || []).find(x => x.id === id); p.used = Math.max(0, (p.used || 0) + d); saveDB(); UI.refresh(); };
 
-Business.templateEdit = function (id) {
+// Website packages sold once at a flat price. Their price doesn't say how many sessions they include,
+// so the linked template does. A per-session purchase already has its own count.
+Business.websitePackages = async function () {
+  const [{ catalogPromise }, { oneTimeCharge }] = await Promise.all([
+    import('/js/coaching-catalog.js'), import('/apps/shared/coaching-packages.mjs')]);
+  return (await catalogPromise || []).filter(item => oneTimeCharge(item)?.perSession === false);
+};
+Business.templateEdit = async function (id) {
+  const packages = await Business.websitePackages().catch(() => []);
   const template = id ? (DB.packageTemplates || []).find(x => x.id === id) : null;
+  const linked = template?.websitePackageId || '';
+  // Keep a link that can't be listed right now, so saving something else doesn't remove it.
+  if (linked && !packages.some(item => item.id === linked)) packages.push({ id: linked, name: 'Linked package', price: 'not for sale right now' });
   const f = (key, fallback = '') => UI.escape(template ? (template[key] ?? fallback) : fallback);
   UI.modal(`
     <div class="modal-head"><h2>${template ? 'Edit' : 'New'} Package Template</h2><button class="close-x" onclick="UI.closeModal()">&times;</button></div>
@@ -353,6 +364,9 @@ Business.templateEdit = function (id) {
       <label class="field"><span>Price ($)</span><input id="pt-price" type="number" min="0" step="0.01" value="${f('price')}" placeholder="0"></label>
     </div>
     <label class="field"><span>Description</span><input id="pt-description" value="${f('description')}" placeholder="Weekly session plus async review"></label>
+    <label class="field"><span>Website package</span><select id="pt-website"><option value="">Not linked</option>${packages.map(item =>
+      `<option value="${UI.escape(item.id)}" ${item.id === linked ? 'selected' : ''}>${UI.escape(`${item.name} · ${item.price}`)}</option>`).join('')}</select></label>
+    <p class="muted mb">Anyone who buys the linked package on the website gets this template, marked paid. The price they paid comes from Stripe.</p>
     <div class="modal-foot"><button class="btn btn-ghost" onclick="UI.closeModal()">Cancel</button>
       <button class="btn btn-primary" onclick="Business.templateSave('${id || ''}')">Save Template</button></div>`);
 };
@@ -364,7 +378,10 @@ Business.templateSave = function (id) {
   if (!name) { UI.toast('Template name is required.', 'bad'); return; }
   if (!total) { UI.toast('A package template needs at least one session.', 'bad'); return; }
   DB.packageTemplates ||= [];
-  const data = { name, total, price, description, updatedAt: new Date().toISOString() };
+  const websitePackageId = document.getElementById('pt-website').value;
+  const other = websitePackageId && DB.packageTemplates.find(x => x.websitePackageId === websitePackageId && x.id !== id);
+  if (other) { UI.toast(`"${other.name}" is already linked to that website package.`, 'bad'); return; }
+  const data = { name, total, price, description, websitePackageId, updatedAt: new Date().toISOString() };
   if (id) {
     const template = DB.packageTemplates.find(x => x.id === id);
     if (template) Object.assign(template, data);
