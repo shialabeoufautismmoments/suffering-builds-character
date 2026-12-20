@@ -9,6 +9,7 @@ import {
   escapeDiscordMarkdown,
   zonedTimeToUtc,
 } from "../lib/discord-bot.mjs";
+import { notifySessionRequests, openRequestNotifications } from "../lib/session-request-notifications.mjs";
 
 const WORKSPACE_STORE = "coachsbc-workspace";
 const WORKSPACE_KEY = "shared/team-workspace-v2";
@@ -189,6 +190,9 @@ async function runReminders({ dryRun = false } = {}) {
   const store = getStore({ name: WORKSPACE_STORE, consistency: "strong" });
   const workspace = await store.get(WORKSPACE_KEY, { type: "json", consistency: "strong" });
   if (!workspace) return { checked: 0, sent: 0, skipped: 0, errors: ["No coaching workspace has been synced yet."] };
+
+  // Retries any client request that could not be posted when it was saved.
+  if (!dryRun) await notifySessionRequests(openRequestNotifications(workspace), { store });
 
   const logRecord = await store.getWithMetadata(REMINDER_LOG_KEY, { type: "json", consistency: "strong" });
   const legacyLog = workspace.settings?.discordReminderLog || {};

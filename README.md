@@ -975,6 +975,24 @@ The endpoint validates and length-limits
 every field, disables Discord mentions, includes a honeypot, accepts only HTTP(S)
 VOD links, and rate-limits each IP/domain to five submissions per minute.
 
+### Client session request alerts
+
+When a client asks for session times in the client app without paying, Coach HQ
+saves the request and Discord tells the coaches, with the client's name,
+preferred times, number of sessions and message.
+
+- The alert goes to a webhook named exactly `HONE Session Requests` in the
+  private **#coaches** channel. The bot finds it by name, which needs the
+  **Manage Webhooks** permission there. `#coaches` must be hidden from
+  `@everyone`. To use another channel, set `DISCORD_SESSION_REQUEST_WEBHOOK_URL`
+  in Netlify.
+- If the bot can't find or use that webhook, the alert goes to the private
+  channel that receives bookings.
+- A failed alert is retried every five minutes for a week while the request is
+  still open. Once one arrives, that request is never posted again.
+- Paid purchases aren't included. They have their own alert once Stripe confirms
+  the payment.
+
 ### Discord coaching bot
 
 The Discord bot is implemented as signed HTTP interactions at
