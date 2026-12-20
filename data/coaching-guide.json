@@ -13,7 +13,7 @@
         "Gamesense"
       ],
       "applicationFormat": "Individual coaching",
-      "price": "$20 USD",
+      "price": "$20 USD/Session",
       "name": "Overwatch Tank Coaching",
       "featured": true,
       "support": "Santana will work with you for an hour to work on your tank gameplay and gamesense.",
@@ -35,7 +35,7 @@
         "Gamesense"
       ],
       "applicationFormat": "Individual coaching",
-      "price": "$15 USD",
+      "price": "$15 USD/Session",
       "name": "Deadlock Gamesense Coaching",
       "featured": true,
       "support": "Eff0rt will review your Deadlock gameplay and help you improve it over the course of an hour.",
@@ -68,7 +68,6 @@
       "enabled": true,
       "ctaLabel": "Book development plan",
       "bestFor": "Players looking to push their improvement to the next level.",
-      "sourceName": "Overwatch Bootcamp Bundle",
       "focuses": [
         "Both"
       ],
@@ -77,7 +76,7 @@
       "name": "Overwatch Bootcamp",
       "featured": false,
       "support": "2 sessions a week, one gamesense, one mechanics.",
-      "sourceType": "Duo Coaching",
+      "sourceType": "Manual",
       "format": "2 months of active coaching",
       "id": "overwatchbundle",
       "features": "1 gamesense session/week\n1 mechanics session/week\n",
