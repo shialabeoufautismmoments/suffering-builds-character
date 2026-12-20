@@ -7,7 +7,7 @@ import { catalog } from "../lib/coaching-catalog.mjs";
 import { createCoachingLead } from "../lib/coaching-leads.mjs";
 import { readOpenings } from "../lib/coaching-openings.mjs";
 import { env } from "../lib/env.mjs";
-import { canPayOnline, bookingPath } from "../lib/lead-payments.mjs";
+import { canPayOnline, bookingPath, leadCharge } from "../lib/lead-payments.mjs";
 import { acceptedPolicies } from "../lib/policies.mjs";
 import { recordSiteEvent } from "../lib/site-analytics.mjs";
 
@@ -126,6 +126,7 @@ export default async (request) => {
     application.packageName = !application.preferredCoachId && matching.length
       ? item.name + " · " + matching.map(coach => coach.name).join(" / ") : item.name;
     application.packagePrice = item.price;
+    application.packageDiscounts = item.discounts;
     priced = Boolean(oneTimeCharge(item));
     selected = { service, price: item.price };
   }
@@ -136,6 +137,11 @@ export default async (request) => {
     application.sessionCount = input.sessionCount === undefined ? minimum : parseSessionCount(input.sessionCount);
     if (!application.sessionCount) return json({ error: "Choose a whole number of sessions from 1 to 52." }, 400);
     if (application.sessionCount < minimum) return json({ error: `This package starts at ${countLabel(minimum)}.` }, 400);
+  }
+  // The player agreed to the total on their screen. Forms loaded before discounts existed leave this out.
+  const charge = leadCharge(application);
+  if (charge && input.unitAmount !== undefined && input.unitAmount !== charge.unitAmount) {
+    return json({ error: "Check your coaching package and price. Refresh the page if the options have changed." }, 400);
   }
   if (!application.goals && !priced) {
     return json({ error: "Tell us what you want to improve so we can give you a price." }, 400);
@@ -176,7 +182,7 @@ export default async (request) => {
     ...(coachingFocus ? [{ name: "Coaching focus", value: coachingFocus === "Both" ? "Mechanics and gamesense" : coachingFocus, inline: true }] : []),
     { name: "Coaching format", value: application.service, inline: true },
     ...(application.packageName ? [{ name: "Package", value: application.packageName + " · " + application.packagePrice, inline: false }] : []),
-    ...(counted ? [{ name: "Sessions", value: String(application.sessionCount), inline: true }] : []),
+    ...(counted ? [{ name: "Sessions", value: String(application.sessionCount) + (charge?.percentOff ? ` · ${charge.percentOff}% off` : ""), inline: true }] : []),
     ...(application.preferredCoachName ? [{ name: "Preferred coach", value: application.preferredCoachName, inline: true }] : []),
   ];
   if (application.availability) fields.push({ name: "Availability", value: application.availability, inline: false });

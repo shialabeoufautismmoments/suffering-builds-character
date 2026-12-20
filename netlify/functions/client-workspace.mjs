@@ -1,5 +1,6 @@
 import { getStore } from "@netlify/blobs";
 import { OVERWATCH_CATALOG } from "../../apps/shared/overwatch-catalog.mjs";
+import { sessionPrice } from "../../apps/shared/coaching-packages.mjs";
 import { countLabel, parseSessionCount } from "../../apps/shared/session-count.mjs";
 import { assignedCoachIds, clientOffers } from "../lib/client-purchases.mjs";
 import { acceptedPolicies } from "../lib/policies.mjs";
@@ -360,7 +361,7 @@ function sessionRequestError(input, offers) {
   if (!input.packageId) return "";
   const offer = offers.find(item => item.id === input.packageId);
   // The client agreed to the price on their screen. Never charge a different one.
-  if (!offer || input.unitAmount !== offer.unitAmount) return "Packages or prices have changed. Refresh and try again.";
+  if (!offer || input.unitAmount !== sessionPrice(offer, count).unitAmount) return "Packages or prices have changed. Refresh and try again.";
   if (count < offer.minimum) return `This package starts at ${countLabel(offer.minimum)}.`;
   if (count > offer.maximum) return `You can buy ${countLabel(offer.maximum)} of this package at a time.`;
   return input.consent === true ? "" : "Agree to the terms and cancellation policy before paying.";
@@ -375,15 +376,17 @@ function applySessionRequest(client, input, offers) {
   const preferredTimes = clean(input.preferredTimes, 300).trim();
   const offer = offers.find(item => item.id === input.packageId);
   if (!message && !preferredTimes && !offer) return;
+  const sessionCount = parseSessionCount(input.sessionCount);
+  const { unitAmount, percentOff } = offer ? sessionPrice(offer, sessionCount) : {};
   const request = {
     id,
     message,
     preferredTimes,
-    sessionCount: parseSessionCount(input.sessionCount),
+    sessionCount,
     // Coaches see a purchase as ready to schedule once Stripe confirms the payment.
     ...(offer ? {
       purchasePackage: true, packageId: offer.id, packageName: offer.name, service: offer.service,
-      unitAmount: offer.unitAmount, coachId: offer.coachId, acceptedPolicies: acceptedPolicies(),
+      unitAmount, ...(percentOff ? { percentOff } : {}), coachId: offer.coachId, acceptedPolicies: acceptedPolicies(),
     } : {}),
     status: "open",
     source: "client-app",

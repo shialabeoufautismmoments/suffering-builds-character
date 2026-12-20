@@ -57,6 +57,8 @@ export async function createCoachingLead(input = {}) {
     ...(COACHING_FOCUSES.includes(input.coachingFocus) ? { coachingFocus: input.coachingFocus } : {}),
     ...(input.packageId ? {
       packageId: oneLine(input.packageId), packageName: oneLine(input.packageName), packagePrice: oneLine(input.packagePrice),
+      // The discounts on offer when they booked, so a later price change can't alter their total.
+      ...(input.packageDiscounts?.length ? { packageDiscounts: input.packageDiscounts } : {}),
     } : {}),
     ...(input.preferredCoachId ? {
       preferredCoachId: oneLine(input.preferredCoachId, 80),

@@ -1,4 +1,4 @@
-import { countsSessions, matchingPackages, oneTimeCharge } from "../apps/shared/coaching-packages.mjs";
+import { countsSessions, matchingPackages, oneTimeCharge, sessionPrice } from "../apps/shared/coaching-packages.mjs";
 import { countLabel } from "../apps/shared/session-count.mjs";
 import { coachingPreset } from "../apps/shared/coaching-focus.mjs";
 import { catalogPromise } from "./coaching-catalog.js";
@@ -180,8 +180,8 @@ function setupCoachingIntake(site, overwatch, catalog) {
     note.hidden = !item;
     const count = sessionCount.disabled ? 1 : sessionCount.valueAsNumber;
     note.textContent = payNow ? (count > 1
-      ? `Next you’ll pay ${usd(charge.unitAmount * count)} for ${countLabel(count)} on Stripe’s secure checkout, then set a time for your first session. Your coach will plan the rest with you. Cancel at least 24 hours before a session for a full refund of that session. After that, there’s no refund for it.`
-      : `Next you’ll pay ${usd(charge.unitAmount)} on Stripe’s secure checkout, then set a time with your coach. Cancel at least 24 hours before your session for a full refund. After that, there’s no refund.`)
+      ? `Next you’ll pay ${usd(selectedPrice().unitAmount * count)} for ${countLabel(count)} on Stripe’s secure checkout, then set a time for your first session. Your coach will plan the rest with you. Cancel at least 24 hours before a session for a full refund of that session. After that, there’s no refund for it.`
+      : `Next you’ll pay ${usd(charge.unitAmount)} on Stripe’s secure checkout, then set a time with your coach. Cancel at least 24 hours before ${charge.perSession ? "your session for a full refund. After that, there’s no refund" : "a session for a full refund of that session. After that, there’s no refund for it"}.`)
       : charge ? `We’ll confirm your booking on Discord ${responseTime}.`
       : `This session doesn’t have a set price. We’ll confirm the price with you on Discord ${responseTime}.`;
     button.textContent = payNow ? "Continue to payment" : charge ? "Request booking" : "Send request";
@@ -262,12 +262,27 @@ function setupCoachingIntake(site, overwatch, catalog) {
   let choices = [];
   const sessionCount = form.elements.sessionCount;
   const countTotal = document.getElementById("session-count-total");
+  // The price of each session, with any discount for buying this many. Undefined without a set price.
+  function selectedPrice() {
+    const item = choices.find(option => option.id === packagePicker.value);
+    const charge = item && oneTimeCharge(item);
+    return charge ? sessionPrice({ ...charge, discounts: item.discounts }, sessionCount.disabled ? 1 : sessionCount.valueAsNumber) : undefined;
+  }
   function showTotal() {
     const item = choices.find(option => option.id === packagePicker.value);
     const charge = item && !sessionCount.disabled && oneTimeCharge(item);
     const count = sessionCount.valueAsNumber;
-    countTotal.textContent = charge && sessionCount.validity.valid
-      ? `${countLabel(count)} × ${usd(charge.unitAmount)} = ${usd(charge.unitAmount * count)}` : "";
+    if (!charge || !sessionCount.validity.valid) {
+      countTotal.textContent = "";
+      return;
+    }
+    const { unitAmount, percentOff } = selectedPrice();
+    const next = item.discounts?.find(step => step.sessions > count);
+    countTotal.textContent = [
+      `${countLabel(count)} × ${usd(unitAmount)} = ${usd(unitAmount * count)}`,
+      percentOff && `${percentOff}% off saves you ${usd((charge.unitAmount - unitAmount) * count)}`,
+      next && `Buy ${next.sessions} or more for ${next.percentOff}% off`,
+    ].filter(Boolean).join(". ");
   }
   function showPrice() {
     const item = choices.find(option => option.id === packagePicker.value);
@@ -478,6 +493,7 @@ function setupCoachingIntake(site, overwatch, catalog) {
       if (!hero.disabled) formData.set("role", heroList());
       const payload = Object.fromEntries(formData.entries());
       payload.packagePrice = packagePrice.textContent;
+      payload.unitAmount = selectedPrice()?.unitAmount;
       payload.consent = formData.get("consent") === "on";
       Object.assign(payload, attribution);
       const response = await fetch("/api/coaching-intake", {

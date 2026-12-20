@@ -1339,6 +1339,7 @@ footer {
 .results-toolbar label span { display: block; margin-bottom: 6px; color: var(--text-dim); font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
 .results-toolbar input, .results-toolbar select { width: 100%; padding: 10px 11px; color: var(--text); background: var(--bg-alt); border: 1px solid var(--border); font: inherit; }
 .results-toolbar input:focus, .results-toolbar select:focus { outline: none; border-color: var(--accent-bright); }
+.coaching-toolbar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .results-count { margin: 0 0 16px; color: var(--text-dim); font-size: .78rem; letter-spacing: .06em; text-transform: uppercase; }
 .results-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px; }
 .result-card { position: relative; display: flex; flex-direction: column; min-height: 360px; padding: 22px; color: var(--text); background: var(--card); border: 1px solid var(--border); border-top: 3px solid var(--accent); transition: transform .15s ease, border-color .15s ease; }
@@ -1517,6 +1518,7 @@ footer {
 .coaching-compare-head { margin-bottom: 18px; }
 .coaching-compare-head h3 { margin: 0 0 8px; font-family: "Oswald", "Segoe UI", sans-serif; font-size: 1.3rem; text-transform: uppercase; }
 .coaching-compare-head strong { color: var(--accent-bright); font-family: "Oswald", "Segoe UI", sans-serif; font-size: 1.2rem; }
+.session-discounts { margin: 8px 0 0; color: #c9c4c4; font-size: .9rem; line-height: 1.5; }
 .coaching-compare-best { min-height: 92px; margin: 0 0 18px; color: #c9c4c4; line-height: 1.55; }
 .coaching-compare-best span { display: block; margin-bottom: 5px; color: var(--text-dim); font-size: .68rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
 .coaching-compare-facts { margin: 0 0 18px; }

@@ -48,6 +48,7 @@ export async function clientOffers(workspace, client) {
       id: item.id, name: item.name, service: item.service, coachNames: coaches.map(coach => coach.name),
       coachId: coaches.length === 1 && profileOf(coaches[0])?.id || "",
       unitAmount: charge.unitAmount, minimum: charge.minimum, maximum: charge.perSession ? MAX_SESSIONS : 1,
+      discounts: item.discounts,
     }];
   });
 }
@@ -80,7 +81,7 @@ export async function openClientCheckout({ code, requestId }, origin) {
 
   const many = request.sessionCount > 1;
   const session = await createCheckout(api, {
-    name: request.packageName, unitAmount: request.unitAmount, quantity: request.sessionCount,
+    name: request.packageName, unitAmount: request.unitAmount, percentOff: request.percentOff, quantity: request.sessionCount,
     metadata: { clientOrder: orderId }, reference: orderId, origin,
     nextStep: `Next, your coach will confirm your session time${many ? "s" : ""}.`,
     successUrl: `${origin}/apps/client/?checkout=success`,

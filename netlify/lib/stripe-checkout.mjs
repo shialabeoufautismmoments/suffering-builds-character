@@ -42,7 +42,7 @@ export const checkoutPayment = session => ({
 });
 
 export function createCheckout(client, {
-  name, unitAmount, quantity, minimum, adjustable, metadata, reference, nextStep, origin, successUrl, cancelUrl, idempotencyKey,
+  name, unitAmount, percentOff, quantity, minimum, adjustable, severalSessions = quantity > 1, metadata, reference, nextStep, origin, successUrl, cancelUrl, idempotencyKey,
 }) {
   return client.checkout.sessions.create({
     mode: "payment",
@@ -58,11 +58,14 @@ export function createCheckout(client, {
         currency: "usd",
         unit_amount: unitAmount,
         tax_behavior: "exclusive",
-        product_data: { name, tax_code: COACHING_TAX_CODE },
+        product_data: {
+          name, tax_code: COACHING_TAX_CODE,
+          ...(percentOff ? { description: `Includes ${percentOff}% off for buying ${quantity} sessions` } : {}),
+        },
       },
     }],
     payment_intent_data: { description: `HONE coaching: ${name}`, metadata },
-    custom_text: { submit: { message: `${nextStep} Cancel at least 24 hours before ${quantity > 1 ? "a session for a full refund of that session" : "your session for a full refund"}. Later cancellations and missed sessions aren't refunded. [Full policy](${origin}/refund-policy.html)` } },
+    custom_text: { submit: { message: `${nextStep} Cancel at least 24 hours before ${severalSessions ? "a session for a full refund of that session" : "your session for a full refund"}. Later cancellations and missed sessions aren't refunded. [Full policy](${origin}/refund-policy.html)` } },
     // Turn this on only after adding a tax registration in Stripe.
     automatic_tax: { enabled: env("STRIPE_AUTOMATIC_TAX") === "true" },
     success_url: successUrl,
