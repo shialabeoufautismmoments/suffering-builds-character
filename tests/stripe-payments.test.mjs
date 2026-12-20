@@ -13,6 +13,7 @@ import sessionCheckout from "../netlify/functions/session-checkout.mjs";
 import webhook from "../netlify/functions/stripe-webhook.mjs";
 import { createSession } from "../netlify/lib/coach-auth.mjs";
 import { createCoachingLead, readCoachingLead, updateCoachingLead } from "../netlify/lib/coaching-leads.mjs";
+import { catalog } from "../netlify/lib/coaching-catalog.mjs";
 import roster from "../data/players.json" with { type: "json" };
 
 const SECRET = "whsec_fixture";
@@ -448,6 +449,56 @@ test("the booking form checks the session count", async t => {
   assert.equal((await readCoachingLead((await submit()).leadId)).sessionCount, 2, "older forms start at the minimum");
 });
 
+/* -- Discounts for several sessions ------------------------------------------ */
+const steps = [{ sessions: 5, percentOff: 10, unitAmount: 2250 }, { sessions: 10, percentOff: 20, unitAmount: 2000 }];
+function discountDuo(t) {
+  const item = catalog.find(({ id }) => id === "duo:psev+ash");
+  const before = item.discounts;
+  t.after(() => { item.discounts = before; });
+  item.discounts = steps;
+}
+const line = ({ form }) => ["quantity", "price_data][unit_amount", "price_data][product_data][description", "adjustable_quantity][enabled"]
+  .map(name => form.get(`line_items[0][${name}]`));
+
+test("a booking is charged the discount for its number of sessions", async t => {
+  const world = setup(t);
+  discountDuo(t);
+  const { leadId } = await submit({ sessionCount: "5", unitAmount: 2250 });
+  assert.equal(world.posts[0].fields.find(field => field.name === "Sessions").value, "5 · 10% off");
+  await open(leadId);
+  assert.deepEqual(line(world.creates[0]), ["5", "2250", "Includes 10% off for buying 5 sessions", null]);
+
+  // A coach can change the number until it's paid, and the right discount follows.
+  for (const [sessionCount, expected] of [[12, ["12", "2000", "Includes 20% off for buying 12 sessions", null]], [3, ["3", "2500", null, null]]]) {
+    await updateCoachingLead(leadId, { sessionCount, packageDiscounts: [{ sessions: 2, percentOff: 90, unitAmount: 1 }] });
+    await open(leadId);
+    assert.deepEqual(line(world.creates.at(-1)), expected);
+  }
+});
+
+test("a booking keeps the discount it was offered, and never charges a total the player didn't see", async t => {
+  const world = setup(t);
+  discountDuo(t);
+  const item = catalog.find(({ id }) => id === "duo:psev+ash");
+  const { leadId } = await submit({ sessionCount: "5", unitAmount: 2250 });
+  item.discounts = [];
+  assert.match((await submit({ sessionCount: "5", unitAmount: 2250 })).error, /Check your coaching package and price/);
+  assert.equal((await submit({ sessionCount: "5" })).ok, true, "forms loaded before discounts existed still work");
+  await open(leadId);
+  assert.equal(world.sessions.get("cs_test_1").amount_total, 11250);
+  world.finish("cs_test_1");
+  await completed(world, "cs_test_1");
+  const { payment } = await readCoachingLead(leadId);
+  assert.deepEqual([payment.status, payment.amount, payment.sessions], ["paid", 11250, 5]);
+});
+
+test("a flat package is sold once, with the refund rule for each of its sessions", async t => {
+  const world = setup(t);
+  await open(await newLead({ service: "Individual coaching", packageName: "Bootcamp", packagePrice: "$200 USD" }));
+  assert.deepEqual(line(world.creates[0]), ["1", "20000", null, null]);
+  assert.match(world.creates[0].form.get("custom_text[submit][message]"), /a session for a full refund of that session/);
+});
+
 /* -- Clients buying more sessions -------------------------------------------- */
 const code = "HONE-1";
 const player = { id: "c1", name: "Player", clientCode: code, game: "Overwatch 2", coachId: "hq1", coachIds: ["hq1", "hq2"], discord: "player" };
@@ -472,11 +523,11 @@ test("clients are offered the public packages for their game and coaches", async
   const { client } = await view();
   assert.deepEqual(client.assignedCoachNames, ["Santana", "psev"]);
   assert.deepEqual(client.offers.map(offer => [offer.id, offer.unitAmount, offer.minimum, offer.maximum, offer.coachNames, offer.coachId]), [
-    ["guide:owtank", 2000, 1, 52, ["Santana"], "hq1"], ["duo:psev+ash", 2500, 2, 52, [], ""],
+    ["guide:owtank", 2000, 1, 52, ["Santana"], "hq1"], ["guide:overwatchbundle", 20000, 1, 1, ["psev"], "hq2"], ["duo:psev+ash", 2500, 2, 52, [], ""],
   ]);
   // Not their coach, and not open to new players.
   setWorkspace(world, { coaches: team, clients: [{ ...player, coachId: "hq2", coachIds: ["hq2"] }] });
-  assert.deepEqual((await view()).client.offers.map(offer => offer.id), ["duo:psev+ash"]);
+  assert.deepEqual((await view()).client.offers.map(offer => offer.id), ["guide:overwatchbundle", "duo:psev+ash"]);
   for (const changes of [{ game: "Valorant" }, { archivedAt: "2026-01-01" }]) {
     setWorkspace(world, { coaches: team, clients: [{ ...player, ...changes }] });
     assert.deepEqual((await view()).client.offers, []);
@@ -515,6 +566,22 @@ test("a client buys several sessions once, and they land in their package", asyn
   assert.equal((await view()).client.sessionsRemaining, 4);
   assert.deepEqual(world.posts.map(post => post.title), ["[TEST] Client bought sessions — Player"]);
   assert.equal(world.posts[0].fields.find(field => field.name === "Sessions").value, "4");
+});
+
+test("a client gets the same discount, at the price on their screen", async t => {
+  const world = setup(t);
+  discountDuo(t);
+  setWorkspace(world, { coaches: team, clients: [player] });
+  assert.deepEqual((await view()).client.offers.at(-1).discounts, steps);
+  assert.match((await buy({ sessionCount: 10 })).error, /prices have changed/);
+  const saved = await buy({ sessionCount: 10, unitAmount: 2000 });
+  assert.equal(saved.data.client.sessionRequests[0].unitAmount, 2000);
+  await pay("r1");
+  assert.deepEqual(line(world.creates[0]), ["10", "2000", "Includes 20% off for buying 10 sessions", null]);
+  world.finish("cs_test_1");
+  await completed(world, "cs_test_1");
+  const [{ packages: [bought] }] = readWorkspace(world).clients;
+  assert.deepEqual([bought.total, bought.price], [10, 200]);
 });
 
 test("a purchase needs a current price, a valid count and consent", async t => {

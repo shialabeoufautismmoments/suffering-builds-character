@@ -90,6 +90,21 @@ test("packages show their price, coach and minimum, and the total follows the co
   assert.equal(fields["sr-send"].textContent, "Send request");
 });
 
+test("a discount shows with its package and applies from the right number of sessions", async () => {
+  const deal = { ...tank, discounts: [{ sessions: 5, percentOff: 10, unitAmount: 1800 }, { sessions: 10, percentOff: 15, unitAmount: 1700 }] };
+  const { booking, picked, fields, requests } = harness([deal]);
+  assert.match(booking.render(), /\$20 USD a session · with Santana · 10% off 5 or more · 15% off 10 or more/);
+  picked.value = deal.id;
+  for (const [count, total] of [[4, "4 sessions × $20 USD = $80 USD"], [5, "5 sessions × $18 USD = $90 USD (10% off)"], [10, "10 sessions × $17 USD = $170 USD (15% off)"]]) {
+    fields["sr-count"].value = count;
+    booking.update();
+    assert.equal(fields["sr-total"].textContent, total);
+  }
+  await booking.submit(event);
+  assert.equal(requests[0].unitAmount, 1700);
+  assert.match(booking.history(), /Pay \$170 USD/);
+});
+
 test("a purchase is saved, then opens Stripe, and can be finished later", async () => {
   const { booking, picked, requests, payments, redirects } = harness();
   picked.value = tank.id;

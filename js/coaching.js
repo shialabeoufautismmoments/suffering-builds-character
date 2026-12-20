@@ -1,4 +1,4 @@
-import { applicationLink, oneTimeCharge } from "../apps/shared/coaching-packages.mjs";
+import { applicationLink, discountLabel, oneTimeCharge, sessionDiscounts } from "../apps/shared/coaching-packages.mjs";
 
 function initials(name) {
   return name
@@ -141,6 +141,7 @@ function renderCoachingDuos(section, grid, duos) {
         ${coachDuoMemberHtml(second)}
       </div>
       ${duo.price ? `<div class="coaching-duo-price">${duo.price}</div>` : ""}
+      ${discountsHtml("Coaching duo", duo)}
       ${duo.description ? `<p class="coaching-duo-description">${duo.description}</p>` : ""}
       ${pricingFeaturesHtml(duo.features)}
       <div class="coaching-duo-actions">
@@ -157,6 +158,11 @@ function pricingFeaturesHtml(features) {
   return `<ul class="pricing-features">${lines.map(f => `<li>${f}</li>`).join("")}</ul>`;
 }
 
+function discountsHtml(service, { price, discounts }) {
+  const label = discountLabel(sessionDiscounts({ service, price, discounts }));
+  return label ? `<p class="session-discounts">${label}</p>` : "";
+}
+
 function packageCardHtml(pkg, page) {
   const custom = pkg.ctaUrl || page.packagesContactUrl;
   const ctaLabel = pkg.ctaLabel || (custom && page.packagesContactLabel) ||
@@ -168,6 +174,7 @@ function packageCardHtml(pkg, page) {
       ${featured ? `<div class="pricing-badge">Recommended</div>` : ""}
       <h3>${pkg.name}</h3>
       <div class="pricing-price">${pkg.price || ""}</div>
+      ${discountsHtml(pkg.applicationFormat || "Individual coaching", pkg)}
       ${pkg.tagline ? `<p class="pricing-tagline">${pkg.tagline}</p>` : ""}
       ${pricingFeaturesHtml(pkg.features)}
       ${ctaUrl

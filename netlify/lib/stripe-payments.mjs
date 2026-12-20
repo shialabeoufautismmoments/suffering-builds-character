@@ -13,7 +13,7 @@ export const readEvent = (body, signature) =>
 // Returns the Stripe page to open, or the payment status when there is nothing left to pay.
 export async function openLeadCheckout(lead, origin) {
   const client = stripe();
-  const { unitAmount, minimum, perSession, sessions } = leadCharge(lead) || {};
+  const { unitAmount, percentOff, minimum, perSession, adjustable, sessions } = leadCharge(lead) || {};
   const previous = lead.payment?.sessionId;
   if (previous) {
     const session = await findSession(client, previous);
@@ -31,7 +31,7 @@ export async function openLeadCheckout(lead, origin) {
   }
 
   const session = await createCheckout(client, {
-    name: lead.packageName, unitAmount, quantity: sessions, minimum, adjustable: perSession,
+    name: lead.packageName, unitAmount, quantity: sessions, minimum, adjustable, percentOff, severalSessions: sessions > 1 || !perSession,
     metadata: { leadId: lead.id }, reference: lead.id, origin,
     nextStep: sessions > 1
       ? "Next, you'll set a time for your first session. Your coach will plan the rest with you."

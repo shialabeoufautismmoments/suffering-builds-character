@@ -21,6 +21,8 @@ Waitlist.paymentLabel = function ({ payment }) {
   const amount = `$${(payment.amount / 100).toFixed(2)} ${payment.currency.toUpperCase()}`;
   return `${payment.test ? '[TEST] ' : ''}${label}: ${amount}${payment.sessions > 1 ? ` for ${payment.sessions} sessions` : ''}`;
 };
+Waitlist.packageLabel = lead => [lead.packageName, lead.packagePrice,
+  ...(lead.packageDiscounts || []).map(step => `${step.percentOff}% off ${step.sessions} or more`)].join(' · ');
 // Stripe's count is what the player paid for. The form's count is only a request until then.
 Waitlist.sessionCount = lead => Waitlist.isPaid(lead) ? +lead.payment.sessions || 1 : +lead.sessionCount || 1;
 Waitlist.isPaid = lead => ['paid', 'partly refunded', 'refunded', 'disputed'].includes(lead?.payment?.status);
@@ -164,7 +166,7 @@ Waitlist.card = function (lead) {
         ${booking ? `<span>Session booked: ${UI.escape(Business.when(booking))}</span>` : ''}
         ${lead.coachingFocus ? `<span>Coaching focus: ${UI.escape(Waitlist.focusLabel(lead))}</span>` : ''}
         ${lead.preferredCoachName ? `<span>Preferred coach: ${UI.escape(lead.preferredCoachName)}</span>` : ''}
-        ${lead.packageName ? `<span>${UI.escape(lead.packageName)} · ${UI.escape(lead.packagePrice)}</span>` : ''}
+        ${lead.packageName ? `<span>${UI.escape(Waitlist.packageLabel(lead))}</span>` : ''}
         ${lead.payment ? `<span><b>${UI.escape(Waitlist.paymentLabel(lead))}</b></span>` : ''}
         ${lead.service ? `<span>${UI.escape(lead.service)}</span>` : ''}
         ${lead.sessionCount > 1 && !Waitlist.isPaid(lead) ? `<span>${+lead.sessionCount} sessions requested</span>` : ''}
@@ -205,7 +207,7 @@ Waitlist.edit = function (id = '') {
       <label class="field"><span>Discord username</span><input id="l-discord" value="${f('discord')}" placeholder="username"></label>
     </div>
     ${lead?.coachingFocus ? `<p>Coaching focus: ${UI.escape(Waitlist.focusLabel(lead))}</p>` : ''}
-    ${lead?.packageName ? `<p>Package: ${f("packageName")} · ${f("packagePrice")}</p>` : ''}
+    ${lead?.packageName ? `<p>Package: ${UI.escape(Waitlist.packageLabel(lead))}</p>` : ''}
     ${lead?.preferredCoachName ? `<p>Preferred coach: ${f('preferredCoachName')}</p>` : ''}
     <div class="row">
       <label class="field"><span>Game</span><input id="l-game" value="${f('game', 'Overwatch 2')}"></label>

@@ -9,6 +9,8 @@ const Booking = {
   money: cents => `$${(cents / 100).toFixed(cents % 100 ? 2 : 0)} USD`,
   countLabel: (count = 1) => `${count} session${count === 1 ? '' : 's'}`,
   offers: () => client().offers || [],
+  // The server works out the same price before it opens Stripe.
+  price: (offer, count) => (offer.discounts || []).filter(step => count >= step.sessions).pop() || offer,
   selectedOffer() {
     const id = document.querySelector('#sr-picker input:checked')?.value;
     return id ? this.offers().find(offer => offer.id === id) : undefined;
@@ -21,6 +23,7 @@ const Booking = {
       `${this.money(offer.unitAmount)}${offer.maximum > 1 ? ' a session' : ''}`,
       offer.minimum > 1 && `${offer.minimum} session minimum`,
       offer.coachNames.length && `with ${offer.coachNames.join(' or ')}`,
+      ...(offer.discounts || []).map(step => `${step.percentOff}% off ${step.sessions} or more`),
     ].filter(Boolean).join(' · ');
     return `<fieldset id="sr-picker" onchange="Booking.update(true)">
       <legend>What would you like to do?</legend>
@@ -46,8 +49,9 @@ const Booking = {
     Object.assign(field, { min: minimum, max: maximum, disabled: maximum === 1 });
     if (changedOffer && (maximum === 1 || !(field.valueAsNumber >= minimum))) field.value = minimum;
     const count = this.count();
+    const { unitAmount, percentOff } = offer ? this.price(offer, count) : {};
     document.getElementById('sr-total').textContent = !count ? `Choose between ${minimum} and ${maximum} sessions.`
-      : offer ? `${this.countLabel(count)} × ${this.money(offer.unitAmount)} = ${this.money(offer.unitAmount * count)}`
+      : offer ? `${this.countLabel(count)} × ${this.money(unitAmount)} = ${this.money(unitAmount * count)}${percentOff ? ` (${percentOff}% off)` : ''}`
       : 'Your coach will confirm the schedule.';
     document.getElementById('sr-terms').hidden = !offer;
     document.getElementById('sr-consent').required = !!offer;
@@ -121,7 +125,7 @@ const Booking = {
     const request = { id: uid(), sessionCount, preferredTimes, message };
     if (offer) {
       return this.pay(request.id, document.getElementById('sr-send'), {
-        ...request, packageId: offer.id, unitAmount: offer.unitAmount, consent: document.getElementById('sr-consent').checked,
+        ...request, packageId: offer.id, unitAmount: this.price(offer, sessionCount).unitAmount, consent: document.getElementById('sr-consent').checked,
       });
     }
     if (!preferredTimes && !message) return toast('Add a preferred time or message.', 'bad');

@@ -832,6 +832,17 @@ Select roster members who are enabled as coaches or included in availability. Fo
 Coach HQ, open the coach for the game there too. Other games accept requests subject to confirmation.
 If clients don't choose a coach, they can still request a match. A blank price displays Price on request.
 
+Choose Manual even when two coaches teach the package. Duo Coaching and Team Coaching are for entries that
+copy an existing offer, named exactly in Live Offer Name. An entry whose offer doesn't exist is treated as Manual,
+so it still gets a booking link.
+
+Visitors can sort the comparison by coach or game, and show only one coach or game. A package with no coach or
+game set matches every choice.
+
+To discount several sessions bought at once, add steps under **Discounts for several sessions**, such as 10% off
+5 sessions and 15% off 10. The price must be written per session, like `$20 USD/Session`. For duos, use the same
+setting under Members → Coaching Duos.
+
 The existing package lists under Coaching / Testimonials and Team Coaching support the same filters.
 For linked offers, edit the original team package or the coaching pair under Members → Coaching Duos.
 Overwatch duo coaching continues to cover both focuses.
@@ -900,6 +911,11 @@ the coach will message them on Discord.
   the number on Stripe's page. A flat price such as `$100 USD` is sold once, which
   suits a fixed package. A coach can change the number in **Leads → Open** until
   the player pays. The booking link then opens a new checkout.
+- **Discounts:** the best step the player reaches applies to every session. The
+  form, the client app and Stripe all use the same price. Stripe's page can't
+  recalculate a discount, so a discounted package keeps the number chosen on the
+  form. A lead keeps the discounts it was offered, and changing its number of
+  sessions in **Leads → Open** applies the matching one.
 - **Clients buying more:** the client app's **Sessions** page sells the same
   packages at the same prices for the client's game. A coach who isn't accepting
   new clients is still offered to their own clients. Once Stripe confirms the

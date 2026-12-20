@@ -1,4 +1,4 @@
-import { oneTimeCharge } from "../../apps/shared/coaching-packages.mjs";
+import { oneTimeCharge, sessionPrice } from "../../apps/shared/coaching-packages.mjs";
 import { MAX_SESSIONS, parseSessionCount } from "../../apps/shared/session-count.mjs";
 import { MONEY_RECEIVED } from "./coaching-leads.mjs";
 import { env } from "./env.mjs";
@@ -20,10 +20,15 @@ export const livePayments = () => paymentsEnabled() && liveKey();
 export const chargedSessions = ({ minimum, perSession }, count) =>
   perSession ? Math.min(MAX_SESSIONS, Math.max(minimum, parseSessionCount(count) || 1)) : 1;
 
-// The price the player agreed to, not today's price list.
+// The price and discounts the player agreed to, not today's price list.
 export function leadCharge(lead) {
   const charge = oneTimeCharge({ service: lead.service, price: lead.packagePrice });
-  return charge && { ...charge, sessions: chargedSessions(charge, lead.sessionCount) };
+  if (!charge) return null;
+  const sessions = chargedSessions(charge, lead.sessionCount);
+  const { unitAmount, percentOff } = sessionPrice({ ...charge, discounts: lead.packageDiscounts }, sessions);
+  // Stripe's page multiplies one price, so it can't apply a discount to a count changed there.
+  const adjustable = charge.perSession && !lead.packageDiscounts?.length;
+  return { ...charge, unitAmount, percentOff, sessions, adjustable };
 }
 
 export const canPayOnline = lead => paymentsEnabled()
