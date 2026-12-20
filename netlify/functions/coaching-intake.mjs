@@ -140,8 +140,8 @@ export default async (request) => {
       ...application,
       source: "website",
       acceptedPolicies: {
-        privacy: "2026-08-25",
-        terms: "2026-08-25",
+        privacy: "2026-12-19",
+        terms: "2026-12-19",
         cancellation: "2026-12-19",
         acceptedAt: new Date().toISOString(),
       },
