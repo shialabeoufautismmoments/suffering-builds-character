@@ -69,7 +69,7 @@ collections:
               - { label: "Package Name", name: "name", widget: "string", hint: "e.g. Mechanics + Macro Duo" }
               - { label: "Tagline", name: "tagline", widget: "string", required: false, hint: "One-line explanation of why these coaches work well together." }
               - { label: "Description", name: "description", widget: "text", required: false, hint: "What clients receive from this combined coaching approach." }
-              - { label: "Price", name: "price", widget: "string", required: false, hint: "e.g. $180/mo or Custom plan. Write it exactly like $20 USD or $25 USD/Session (2 Session Minimum) to let people book and pay online. Leave blank to take requests instead." }
+              - { label: "Price", name: "price", widget: "string", required: false, hint: "e.g. $180/mo or Custom plan. Write it exactly like $20 USD/Session or $25 USD/Session (2 Session Minimum) to let people choose how many sessions to buy and pay online. Use $100 USD, without /Session, for a package sold one at a time. Leave blank to take requests instead." }
               - { label: "Features", name: "features", widget: "text", required: false, hint: "One benefit per line, such as mechanics review, macro review, and coordinated feedback." }
               - { label: "CTA Label", name: "ctaLabel", widget: "string", required: false, default: "Book Duo Coaching", hint: "Text on the single package button." }
               - { label: "CTA URL", name: "ctaUrl", widget: "string", required: false, hint: "Use a Cal.com collective-event URL, or leave blank to send visitors to the coaching-match form." }
@@ -284,7 +284,7 @@ collections:
               - { label: "Additional games", name: "additionalGames", widget: "string", required: false, hint: "Enter other game names separated by commas. Matches the game name typed in the booking form." }
               - { label: "Coaching focuses", name: "focuses", widget: "select", multiple: true, required: false, options: ["Mechanics", "Gamesense", "Both"], hint: "Choose each focus on the booking form that qualifies. Both means a combined session. Leave blank for all focuses." }
               - { label: "Name", name: "name", widget: "string", hint: "e.g. Single Session, 5-Session Pack, Monthly Unlimited" }
-              - { label: "Price", name: "price", widget: "string", hint: "Write it exactly like $20 USD or $25 USD/Session (2 Session Minimum) to let people book and pay online. Any other price takes requests instead." }
+              - { label: "Price", name: "price", widget: "string", hint: "Write it exactly like $20 USD/Session or $25 USD/Session (2 Session Minimum) to let people choose how many sessions to buy and pay online. Use $100 USD, without /Session, for a package sold one at a time. Any other price takes requests instead." }
               - { label: "Tagline", name: "tagline", widget: "string", required: false, hint: "Optional one-line pitch shown under the price." }
               - { label: "Features", name: "features", widget: "text", required: false, hint: "One per line — shown as a checklist, e.g. \"1 VOD review\" then \"Discord Q&A access\" on the next line." }
               - { label: "Featured?", name: "featured", widget: "boolean", default: false, hint: "Highlights this tier as the recommended option." }
@@ -334,7 +334,7 @@ collections:
               - { label: "Live Offer Name", name: "sourceName", widget: "string", required: false, hint: "Exact package name to pull from, e.g. Mechanics + Macro Duo or Pro Package. Leave blank for a Manual option." }
               - { label: "Name", name: "name", widget: "string" }
               - { label: "Best For", name: "bestFor", widget: "text", required: false }
-              - { label: "Package price", name: "price", widget: "string", required: false, hint: "Write it exactly like $20 USD or $25 USD/Session (2 Session Minimum) to let people book and pay online. Any other price takes requests instead. Blank shows Price on request. Linked offers use their source price." }
+              - { label: "Package price", name: "price", widget: "string", required: false, hint: "Write it exactly like $20 USD/Session or $25 USD/Session (2 Session Minimum) to let people choose how many sessions to buy and pay online. Use $100 USD, without /Session, for a package sold one at a time. Any other price takes requests instead. Blank shows Price on request. Linked offers use their source price." }
               - { label: "Application format", name: "applicationFormat", widget: "select", options: ["Individual coaching", "Monthly development plan", "Team coaching"], default: "Individual coaching", required: false, hint: "For Manual packages. Linked team and duo offers use their original settings." }
               - label: "Assigned coaches"
                 name: "coachIds"

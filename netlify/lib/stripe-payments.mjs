@@ -1,109 +1,54 @@
 import { getStore } from "@netlify/blobs";
-import Stripe from "stripe";
-import { postToCoachingChannel } from "./coaching-channel.mjs";
+import { saveClientPurchase } from "./client-purchases.mjs";
 import { MONEY_RECEIVED, recordLeadPayment } from "./coaching-leads.mjs";
 import { env } from "./env.mjs";
 import { bookingPath, leadCharge } from "./lead-payments.mjs";
-
-// "Training Services - Live Virtual" in https://docs.stripe.com/tax/tax-codes
-const COACHING_TAX_CODE = "txcd_20060045";
-
-const stripe = () => new Stripe(env("STRIPE_SECRET_KEY"), {
-  httpClient: Stripe.createFetchHttpClient(), timeout: 10_000, maxNetworkRetries: 2,
-});
+import {
+  announce, checkoutPayment, createCheckout, findSession, hqUrl, money, paymentTitle, readSession, stripe,
+} from "./stripe-checkout.mjs";
 
 export const readEvent = (body, signature) =>
   stripe().webhooks.constructEventAsync(body, signature, env("STRIPE_WEBHOOK_SECRET"));
 
-const readSession = (client, id) =>
-  client.checkout.sessions.retrieve(id, { expand: ["line_items", "payment_intent.latest_charge"] });
-
-function paymentStatus(session) {
-  const charge = session.payment_intent?.latest_charge;
-  if (session.status === "expired") return "expired";
-  if (session.status === "open") return "unpaid";
-  if (session.payment_status === "unpaid") {
-    return session.payment_intent?.status === "processing" ? "processing" : "failed";
-  }
-  if (charge?.disputed) return "disputed";
-  if (charge?.refunded) return "refunded";
-  return charge?.amount_refunded ? "partly refunded" : "paid";
-}
-
-const leadPayment = session => ({
-  sessionId: session.id,
-  status: paymentStatus(session),
-  amount: session.amount_total,
-  currency: session.currency,
-  sessions: session.line_items?.data[0]?.quantity || 1,
-  test: !session.livemode,
-  createdAt: new Date(session.created * 1000).toISOString(),
-});
-
 // Returns the Stripe page to open, or the payment status when there is nothing left to pay.
 export async function openLeadCheckout(lead, origin) {
   const client = stripe();
+  const { unitAmount, minimum, perSession, sessions } = leadCharge(lead) || {};
   const previous = lead.payment?.sessionId;
   if (previous) {
-    const session = await readSession(client, previous).catch(error => {
-      // A sandbox checkout does not exist for the live key.
-      if (error.code === "resource_missing") return null;
-      throw error;
-    });
-    if (session?.status === "open") return { url: session.url };
-    if (session) {
+    const session = await findSession(client, previous);
+    if (session?.status === "open") {
+      // A coach can change the number of sessions until the player pays. Checkouts made
+      // before players could choose a number started at the package minimum.
+      const offered = Number(session.metadata?.sessionCount) || minimum;
+      if (!sessions || offered === sessions) return { url: session.url };
+      // Stripe refuses this if the player has just paid, so nobody is charged twice.
+      await client.checkout.sessions.expire(previous);
+    } else if (session) {
       const { status } = await saveLeadPayment(session);
       if (!["expired", "failed"].includes(status)) return { status };
     }
   }
 
-  const { unitAmount, minimum, perSession } = leadCharge(lead);
-  const metadata = { leadId: lead.id };
-  const session = await client.checkout.sessions.create({
-    mode: "payment",
-    ui_mode: "hosted_page",
-    origin_context: "web",
-    integration_identifier: "hosted_web_0001",
-    client_reference_id: lead.id,
-    metadata,
-    line_items: [{
-      quantity: minimum,
-      ...(perSession ? { adjustable_quantity: { enabled: true, minimum, maximum: Math.max(minimum, 10) } } : {}),
-      price_data: {
-        currency: "usd",
-        unit_amount: unitAmount,
-        tax_behavior: "exclusive",
-        product_data: { name: lead.packageName, tax_code: COACHING_TAX_CODE },
-      },
-    }],
-    payment_intent_data: { description: `HONE coaching: ${lead.packageName}`, metadata },
-    custom_text: { submit: { message: `Next, you'll set a time with your coach. Cancel at least 24 hours before your session for a full refund. Later cancellations and missed sessions aren't refunded. [Full policy](${origin}/refund-policy.html)` } },
-    // Turn this on only after adding a tax registration in Stripe.
-    automatic_tax: { enabled: env("STRIPE_AUTOMATIC_TAX") === "true" },
-    success_url: `${origin}${bookingPath(lead)}`,
-    cancel_url: `${origin}/?booking=cancelled#coaching-intake`,
-  }, { idempotencyKey: `lead-${lead.id}-after-${previous || "none"}` });
-  await recordLeadPayment(lead.id, { ...leadPayment(session), sessions: minimum });
+  const session = await createCheckout(client, {
+    name: lead.packageName, unitAmount, quantity: sessions, minimum, adjustable: perSession,
+    metadata: { leadId: lead.id }, reference: lead.id, origin,
+    nextStep: sessions > 1
+      ? "Next, you'll set a time for your first session. Your coach will plan the rest with you."
+      : "Next, you'll set a time with your coach.",
+    successUrl: `${origin}${bookingPath(lead)}`,
+    cancelUrl: `${origin}/?booking=cancelled#coaching-intake`,
+    idempotencyKey: `lead-${lead.id}-after-${previous || "none"}-x${sessions}`,
+  });
+  await recordLeadPayment(lead.id, { ...checkoutPayment(session), sessions });
   return { url: session.url };
 }
-
-const money = (amount, currency) => `$${(amount / 100).toFixed(2)} ${currency.toUpperCase()}`;
-
-const announce = (title, details, subject, url) => postToCoachingChannel({
-  allowed_mentions: { parse: [] },
-  embeds: [{
-    title, url, color: 0x8f00ff,
-    fields: Object.entries(details).filter(([, value]) => value)
-      .map(([name, value]) => ({ name, value: String(value).slice(0, 1000), inline: true })),
-    timestamp: new Date().toISOString(),
-  }],
-}, subject);
 
 // The webhook and the player's return from Stripe both land here, in either order. Whichever
 // changes the saved status first posts to Discord. Pass a session that was just read from Stripe.
 async function saveLeadPayment(session) {
   const sessionId = session.id;
-  const payment = leadPayment(session);
+  const payment = checkoutPayment(session);
   const leadId = session.metadata?.leadId;
   if (!leadId) return payment;
   const result = await recordLeadPayment(leadId, payment);
@@ -115,17 +60,17 @@ async function saveLeadPayment(session) {
     return payment;
   }
   if (before.payment?.status === lead.payment.status && before.payment?.sessionId === sessionId) return payment;
-  const title = {
-    paid: "New paid booking", failed: "Payment failed", refunded: "Payment refunded",
-    "partly refunded": "Payment partly refunded", disputed: "Payment disputed. Respond in Stripe",
-  }[lead.payment.status];
+  const title = paymentTitle(lead.payment.status, "New paid booking");
   if (!title) return payment;
   await announce(`${payment.test ? "[TEST] " : ""}${title} — ${lead.name}`, {
     Package: lead.packageName, Amount: money(payment.amount, payment.currency),
     Sessions: payment.sessions, Discord: lead.discord, Coach: lead.preferredCoachName, Availability: lead.availability,
-  }, `saved lead ${leadId}`, `${env("URL") || "https://sbchone.com"}/apps/hq/?view=waitlist&lead=${encodeURIComponent(leadId)}`);
+  }, `saved lead ${leadId}`, hqUrl(`view=waitlist&lead=${encodeURIComponent(leadId)}`));
   return payment;
 }
+
+// Website bookings belong to a lead. Purchases in the client app belong to an existing client.
+const savePayment = session => session.metadata?.clientOrder ? saveClientPurchase(session) : saveLeadPayment(session);
 
 // Team subscriptions and Dashboard invoices have no lead, so claim each event before posting it.
 async function announceOnce(event, title, details) {
@@ -143,7 +88,7 @@ export async function handleEvent(event) {
     case "checkout.session.async_payment_succeeded":
     case "checkout.session.async_payment_failed":
     case "checkout.session.expired": {
-      if (object.mode === "payment") return saveLeadPayment(await readSession(client, object.id));
+      if (object.mode === "payment") return savePayment(await readSession(client, object.id));
       if (object.mode !== "subscription" || object.status !== "complete" || object.payment_status === "unpaid") return;
       const answers = Object.fromEntries((object.custom_fields || []).map(field => [field.key, field.text?.value]));
       return announceOnce(event, `New team subscription — ${object.metadata?.package || "Team coaching"}`, {
@@ -155,7 +100,7 @@ export async function handleEvent(event) {
     case "charge.dispute.created": {
       if (!object.payment_intent) return;
       const { data } = await client.checkout.sessions.list({ payment_intent: object.payment_intent, limit: 1 });
-      return data[0]?.mode === "payment" ? saveLeadPayment(await readSession(client, data[0].id)) : undefined;
+      return data[0]?.mode === "payment" ? savePayment(await readSession(client, data[0].id)) : undefined;
     }
     case "invoice.paid":
       // The first subscription invoice is already covered by the checkout event.

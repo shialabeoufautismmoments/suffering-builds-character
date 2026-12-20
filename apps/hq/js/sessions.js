@@ -191,7 +191,7 @@ Sessions.save = function (id) {
     homework: JSON.parse(JSON.stringify(Sessions._formHw)),
   };
   if (id) Object.assign(DB.sessions.find(x => x.id === id), data);
-  else DB.sessions.push({ id: uid(), clientId: activeClient().id, ...data, createdAt: new Date().toISOString() });
+  else DB.sessions.push({ id: uid(), clientId: activeClient().id, coachId: Access.currentCoachId, ...data, createdAt: new Date().toISOString() });
   saveDB();
   UI.closeModal();
   UI.toast('Session saved.', 'good');
@@ -234,7 +234,7 @@ Sessions.quickAssignSave = function (clientId) {
   const type = document.getElementById('qhw-type').value;
   const dueDate = document.getElementById('qhw-due').value;
   DB.sessions.push({
-    id: uid(), clientId, date: UI.today(), durationMin: 0, prepMinutes: 0,
+    id: uid(), clientId, coachId: Access.currentCoachId, date: UI.today(), durationMin: 0, prepMinutes: 0,
     topics: 'Homework assignment', notes: '',
     homework: [{ id: uid(), text, type, dueDate, done: false }],
     createdAt: new Date().toISOString(),
@@ -272,7 +272,7 @@ Sessions.bulkAssignSave = function () {
   const now = new Date().toISOString();
   clientIds.forEach(clientId => {
     DB.sessions.push({
-      id: uid(), clientId, date: UI.today(), durationMin: 0, prepMinutes: 0,
+      id: uid(), clientId, coachId: Access.currentCoachId, date: UI.today(), durationMin: 0, prepMinutes: 0,
       topics: 'Bulk homework assignment', notes: '',
       homework: [{ id: uid(), text, type, dueDate, done: false }],
       createdAt: now,

@@ -95,8 +95,8 @@ UI.renderers.business = function (el) {
           return `<div style="padding:.6rem 0;border-bottom:1px solid var(--border-soft)">
             <div class="flex between center">
               <div><b>${UI.escape(p.name || 'Package')}</b> <span class="muted" style="font-size:.78rem">- ${Business.money(p.price)}</span>
-                <span class="pill ${p.paid ? 'good' : 'mistake'}" style="margin-left:.3rem;cursor:pointer" onclick="Business.togglePaid('${p.id}')">${p.paid ? 'PAID' : 'UNPAID'}</span></div>
-              <div class="flex gap-sm"><button class="btn btn-xs btn-ghost" onclick="Business.invoice('${c.id}','${p.id}')" title="Invoice / receipt PDF">🧾</button><button class="btn btn-xs btn-ghost" onclick="Business.pkgEdit('${p.id}')">Edit</button><button class="btn btn-xs btn-danger" onclick="Business.pkgRemove('${p.id}')">x</button></div>
+                ${p.stripeSessionId ? `<span class="pill ${p.status === 'paid' ? 'good' : 'mistake'}" style="margin-left:.3rem">${UI.escape((p.status || 'paid').toUpperCase())} · STRIPE</span>` : `<span class="pill ${p.paid ? 'good' : 'mistake'}" style="margin-left:.3rem;cursor:pointer" onclick="Business.togglePaid('${p.id}')">${p.paid ? 'PAID' : 'UNPAID'}</span>`}</div>
+              <div class="flex gap-sm"><button class="btn btn-xs btn-ghost" onclick="Business.invoice('${c.id}','${p.id}')" title="Invoice / receipt PDF">🧾</button><button class="btn btn-xs btn-ghost" onclick="Business.pkgEdit('${p.id}')">Edit</button>${p.stripeSessionId ? '' : `<button class="btn btn-xs btn-danger" onclick="Business.pkgRemove('${p.id}')">x</button>`}</div>
             </div>
             <div class="flex center gap-sm mt-sm">
               <span class="muted" style="font-size:.8rem">Used</span>
@@ -155,7 +155,7 @@ Business.calendarHtml = function () {
 };
 
 /* -- Scheduling ------------------------------------------------------------- */
-Business.scheduleEdit = function (id, presetDate) {
+Business.scheduleEdit = function (id, presetDate, request = null) {
   const s = id ? DB.scheduled.find(x => x.id === id) : null;
   const f = (k, d = '') => UI.escape(s ? (s[k] ?? d) : d);
   const roster = selectableClients(s && s.clientId);
@@ -163,18 +163,19 @@ Business.scheduleEdit = function (id, presetDate) {
   const selected = s ? s.clientId : (roster.some(c => c.id === DB.activeClientId) ? DB.activeClientId : roster[0].id);
   UI.modal(`
     <div class="modal-head"><h2>${s ? 'Edit' : 'Schedule'} Session</h2><button class="close-x" onclick="UI.closeModal()">&times;</button></div>
-    <label class="field"><span>Client</span><select id="sc-client">${s && !s.clientId ? '<option value="">Not linked to a client</option>' : ''}${roster.map(c => `<option value="${c.id}" ${selected === c.id ? 'selected' : ''}>${UI.escape(c.name)}${clientIsArchived(c) ? ' (archived)' : ''}</option>`).join('')}</select></label>
+    <label class="field"><span>Client</span><select id="sc-client" ${request || s?.requestId ? 'disabled' : ''}>${s && !s.clientId ? '<option value="">Not linked to a client</option>' : ''}${roster.map(c => `<option value="${c.id}" ${selected === c.id ? 'selected' : ''}>${UI.escape(c.name)}${clientIsArchived(c) ? ' (archived)' : ''}</option>`).join('')}</select></label>
+    ${request ? `<p class="muted mb">${UI.escape(Business.requestLabel(request))} · ${UI.escape(request.preferredTimes || 'No preferred time given')}</p>` : ''}
     <label class="field"><span>Session coach</span>
       <select id="sc-coach">
-        <option value="">Use the client’s assigned coach</option>
-        ${DB.coaches.map(coach => `<option value="${UI.escape(coach.id)}" ${s?.coachId === coach.id ? 'selected' : ''}>${UI.escape(coach.name)}</option>`).join('')}
+        <option value="">Use the client’s primary coach</option>
+        ${DB.coaches.map(coach => `<option value="${UI.escape(coach.id)}" ${(s || request)?.coachId === coach.id ? 'selected' : ''}>${UI.escape(coach.name)}</option>`).join('')}
       </select>
       <small class="muted" id="sc-reminder" aria-live="polite"></small>
     </label>
     <div class="row">
       <label class="field"><span>Date</span><input id="sc-date" type="date" value="${s ? UI.escape(s.date) : (presetDate || UI.today())}" ${s && s.calUid ? 'disabled' : ''}></label>
       <label class="field"><span>Time</span><input id="sc-time" type="time" value="${f('time')}" ${s && s.calUid ? 'disabled' : ''}></label>
-      ${s ? '' : '<label class="field"><span>Repeat weekly (x weeks)</span><input id="sc-repeat" type="number" value="1" min="1"></label>'}
+      ${s ? '' : `<label class="field"><span>Weekly sessions</span><input id="sc-repeat" type="number" value="${request ? Business.requestRemaining(request) : 1}" min="1" max="${request ? Business.requestRemaining(request) : 52}"></label>`}
     </div>
     ${s && s.calUid ? `<p class="muted mb" style="font-size:.8rem">Booked in Cal.com${s.guestName ? ' by ' + UI.escape(s.guestName) : ''}. Reschedule or cancel it there and this session will update.</p>` : ''}
     <section class="card mb" data-client-availability></section>
@@ -182,6 +183,7 @@ Business.scheduleEdit = function (id, presetDate) {
     <div class="modal-foot"><button class="btn btn-ghost" onclick="UI.closeModal()">Cancel</button>
       <button class="btn btn-primary" onclick="Business.scheduleSave('${id || ''}')">${s ? 'Save' : 'Schedule'}</button></div>`);
   const picker = document.getElementById('sc-client');
+  if (request) picker.dataset.requestId = request.id;
   const coachPicker = document.getElementById('sc-coach');
   const time = document.getElementById('sc-time');
   const showReminder = () => {
@@ -217,7 +219,20 @@ Business.scheduleSave = function (id) {
     Object.assign(session, data, { updatedAt: now });
   } else {
     DB.scheduled ||= [];
-    const repeat = Math.max(1, Math.min(52, parseInt((document.getElementById('sc-repeat') || {}).value) || 1));
+    const requestId = document.getElementById('sc-client').dataset?.requestId;
+    const client = getClient(data.clientId);
+    const request = requestId && client?.sessionRequests?.find(r => r.id === requestId);
+    if (requestId && !Business.requestReady(request)) {
+      return UI.toast('This session request is no longer ready to schedule.', 'bad');
+    }
+    const repeat = Number(document.getElementById('sc-repeat').value);
+    const max = request ? Business.requestRemaining(request) : 52;
+    if (!Number.isInteger(repeat) || repeat < 1 || repeat > max) return UI.toast(`Enter 1 to ${max} weekly sessions.`, 'bad');
+    if (request) {
+      data.requestId = request.id;
+      if (repeat === max) Object.assign(request, { status: 'scheduled', resolvedAt: now });
+      client.updatedAt = now;
+    }
     const recurId = repeat > 1 ? uid() : null;
     const pad = n => String(n).padStart(2, '0');
     for (let i = 0; i < repeat; i++) {
@@ -226,12 +241,26 @@ Business.scheduleSave = function (id) {
       DB.scheduled.push({ id: uid(), ...data, date: ds, done: false, recurId, createdAt: now, updatedAt: now });
     }
   }
-  saveDB(); UI.closeModal(); UI.toast('Session scheduled.', 'good'); UI.refresh();
+  saveDB(); UI.closeModal(); UI.toast('Schedule saved.', 'good'); UI.refresh();
+};
+// Count the schedule itself, so cancelled, deleted and Cal.com sessions are always right.
+Business.requestScheduled = request => (DB.scheduled || []).filter(s => !s.cancelled &&
+  (s.requestId === request.id || (request.leadId && s.leadId === request.leadId))).length;
+Business.requestRemaining = request => Math.max(0, (+request.sessionCount || 1) - Business.requestScheduled(request));
+Business.requestReady = request => !!request && request.status === 'open' &&
+  (!request.purchasePackage || !!request.paidAt) && Business.requestRemaining(request) > 0;
+Business.requestLabel = function (request) {
+  const n = +request.sessionCount || 1;
+  const count = `${n} session${n === 1 ? '' : 's'}`;
+  const scheduled = Business.requestScheduled(request);
+  return [count, request.packageName || request.service, request.purchasePackage && (request.paidAt ? 'Paid on Stripe' : 'Not paid yet'),
+    scheduled && `${scheduled} scheduled`].filter(Boolean).join(' · ');
 };
 Business.toggleDone = function (id) { const s = DB.scheduled.find(x => x.id === id); s.done = !s.done; s.updatedAt = new Date().toISOString(); saveDB(); UI.refresh(); };
 Business.scheduleRemove = function (id) {
   const s = DB.scheduled.find(x => x.id === id);
-  if (s && s.calUid) {
+  if (!s) return;
+  if (s.calUid) {
     // Keep a hidden record, or the next sync would add the booking again.
     UI.confirm('Remove this session from Coach HQ? The booking stays active in Cal.com until you cancel it there.', () => {
       Object.assign(DB.scheduled.find(x => x.id === id), { done: true, cancelled: true, hidden: true, updatedAt: new Date().toISOString() });
@@ -239,14 +268,20 @@ Business.scheduleRemove = function (id) {
     }, { yes: 'Remove from HQ' });
     return;
   }
-  if (s && s.recurId && DB.scheduled.filter(x => x.recurId === s.recurId).length > 1) {
-    UI.confirm('Delete just this session, or the whole repeating series?', () => {
-      DB.scheduled = DB.scheduled.filter(x => x.recurId !== s.recurId); saveDB(); UI.refresh();
-    }, { danger: true, yes: 'Delete series' });
-    // Provide a "just this one" path via a second toast action is overkill; default button = series, ESC/Cancel = none.
-    return;
-  }
-  DB.scheduled = DB.scheduled.filter(x => x.id !== id); saveDB(); UI.refresh();
+  const series = s.recurId && DB.scheduled.filter(x => x.recurId === s.recurId).length > 1;
+  const remove = () => {
+    DB.scheduled = DB.scheduled.filter(x => series ? x.recurId !== s.recurId : x.id !== id);
+    const client = s.requestId && getClient(s.clientId);
+    const request = client && client.sessionRequests?.find(r => r.id === s.requestId);
+    if (request?.status === 'scheduled' && Business.requestRemaining(request)) {
+      request.status = 'open';
+      delete request.resolvedAt;
+      client.updatedAt = new Date().toISOString();
+    }
+    saveDB(); UI.refresh();
+  };
+  if (series) UI.confirm('Delete this repeating series?', remove, { danger: true, yes: 'Delete series' });
+  else remove();
 };
 
 // -- Invoice / receipt PDF -------------------------------------------------
@@ -282,15 +317,17 @@ Business.pkgEdit = function (id) {
   const c = activeClient(); if (!c) return;
   const p = id ? (c.packages || []).find(x => x.id === id) : null;
   const f = (k, d = '') => UI.escape(p ? (p[k] ?? d) : d);
+  const stripe = !!(p && p.stripeSessionId);
   UI.modal(`
     <div class="modal-head"><h2>${p ? 'Edit' : 'Add'} Package</h2><button class="close-x" onclick="UI.closeModal()">&times;</button></div>
     <label class="field"><span>Name</span><input id="pk-name" value="${f('name', '')}" placeholder="e.g. 5-Session Block"></label>
     <div class="row">
       <label class="field"><span>Total sessions</span><input id="pk-total" type="number" value="${f('total', '5')}"></label>
       <label class="field"><span>Used</span><input id="pk-used" type="number" value="${f('used', '0')}"></label>
-      <label class="field"><span>Price ($)</span><input id="pk-price" type="number" value="${f('price', '')}" placeholder="0"></label>
+      <label class="field"><span>Price ($)</span><input id="pk-price" type="number" value="${f('price', '')}" placeholder="0" ${stripe ? 'disabled' : ''}></label>
     </div>
-    <label class="field" style="display:flex;align-items:center;gap:.5rem;flex-direction:row"><input id="pk-paid" type="checkbox" ${p && p.paid ? 'checked' : ''} style="width:auto"> <span style="margin:0;text-transform:none;letter-spacing:0">Paid</span></label>
+    ${stripe ? '<p class="muted mb">The price and payment status come from Stripe. Refund this package there.</p>' : ''}
+    <label class="field" style="display:flex;align-items:center;gap:.5rem;flex-direction:row"><input id="pk-paid" type="checkbox" ${p && p.paid ? 'checked' : ''} ${stripe ? 'disabled' : ''} style="width:auto"> <span style="margin:0;text-transform:none;letter-spacing:0">Paid</span></label>
     <div class="modal-foot"><button class="btn btn-ghost" onclick="UI.closeModal()">Cancel</button>
       <button class="btn btn-primary" onclick="Business.pkgSave('${id || ''}')">${p ? 'Save' : 'Add'}</button></div>`);
 };

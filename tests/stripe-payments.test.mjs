@@ -3,10 +3,13 @@ import test from "node:test";
 import { setEnvironmentContext } from "@netlify/blobs";
 import Stripe from "stripe";
 import { oneTimeCharge } from "../apps/shared/coaching-packages.mjs";
+import clientWorkspace from "../netlify/functions/client-workspace.mjs";
 import coachLeads from "../netlify/functions/coach-leads.mjs";
+import coachWorkspace from "../netlify/functions/coach-workspace.mjs";
 import book from "../netlify/functions/book.mjs";
 import intake from "../netlify/functions/coaching-intake.mjs";
 import openings from "../netlify/functions/coaching-openings.mjs";
+import sessionCheckout from "../netlify/functions/session-checkout.mjs";
 import webhook from "../netlify/functions/stripe-webhook.mjs";
 import { createSession } from "../netlify/lib/coach-auth.mjs";
 import { createCoachingLead, readCoachingLead, updateCoachingLead } from "../netlify/lib/coaching-leads.mjs";
@@ -59,6 +62,12 @@ function setup(t, settings = { ...keys, ...bot }) {
     }
     assert.equal(url.hostname, "api.stripe.com", `Unexpected request to ${url}`);
     if (world.stripeDown) return Response.json({ error: { type: "api_error", message: "down" } }, { status: 500, headers: { "stripe-should-retry": "false" } });
+    if (method === "POST" && url.pathname.endsWith("/expire")) {
+      const session = world.sessions.get(url.pathname.split("/").at(-2));
+      if (session.status !== "open") return Response.json({ error: { type: "invalid_request_error", message: "Not open" } }, { status: 400 });
+      session.status = "expired";
+      return Response.json(session);
+    }
     if (method === "POST") {
       const key = headers.get("idempotency-key");
       const form = new URLSearchParams(options.body);
@@ -69,7 +78,7 @@ function setup(t, settings = { ...keys, ...bot }) {
         world.sessions.set(id, {
           id, object: "checkout.session", mode: "payment", status: "open", payment_status: "unpaid", livemode: false, currency: "usd",
           amount_total: quantity * Number(form.get("line_items[0][price_data][unit_amount]")), created: 1_800_000_000 + world.sessions.size * 100_000,
-          url: `https://checkout.stripe.com/${id}`, metadata: { leadId: form.get("metadata[leadId]") },
+          url: `https://checkout.stripe.com/${id}`, metadata: Object.fromEntries([...form].filter(([name]) => name.startsWith("metadata[")).map(([name, value]) => [name.slice(9, -1), value])),
           line_items: { object: "list", data: [{ quantity }] }, payment_intent: null,
         });
         world.byKey.set(key, id);
@@ -383,4 +392,201 @@ test("Coach HQ gets a booking link but cannot mark a lead as paid", async t => {
   assert.equal(updated.paymentUrl, `${site}/api/book?lead=${lead.id}`);
   const saved = await readCoachingLead(lead.id);
   assert.deepEqual([saved.status, saved.payment, saved.packagePrice, saved.paymentUrl], ["Contacted", undefined, duo.packagePrice, undefined]);
+});
+
+/* -- Several sessions at once ------------------------------------------------ */
+test("a lead is charged for the number of sessions it asked for", async t => {
+  const world = setup(t);
+  const lead = await newLead({ sessionCount: 5 });
+  await open(lead);
+  const { form } = world.creates[0];
+  assert.equal(form.get("line_items[0][quantity]"), "5");
+  assert.equal(form.get("line_items[0][adjustable_quantity][minimum]"), "2");
+  assert.equal(form.get("line_items[0][adjustable_quantity][maximum]"), "52");
+  assert.match(form.get("custom_text[submit][message]"), /first session.*refund of that session/);
+  const { payment } = await readCoachingLead(lead.id);
+  assert.deepEqual([payment.amount, payment.sessions], [12500, 5]);
+
+  // Never below the minimum, and a flat price is sold once.
+  await open(await newLead({ sessionCount: 1 }));
+  assert.equal(world.creates[1].form.get("line_items[0][quantity]"), "2");
+  await open(await newLead({ service: "Individual coaching", packageName: "Pack", packagePrice: "$100 USD", sessionCount: 4 }));
+  assert.equal(world.creates[2].form.get("line_items[0][quantity]"), "1");
+});
+
+test("changing the count replaces an unpaid checkout, but never a paid one", async t => {
+  const world = setup(t);
+  const lead = await newLead({ sessionCount: 3 });
+  await open(lead);
+  await updateCoachingLead(lead.id, { sessionCount: 6 });
+  assert.equal((await open(lead)).headers.get("location"), "https://checkout.stripe.com/cs_test_2");
+  assert.equal(world.sessions.get("cs_test_1").status, "expired");
+  assert.equal(world.sessions.get("cs_test_2").amount_total, 15000);
+  await deliver("checkout.session.expired", world.sessions.get("cs_test_1"), { id: "evt_old" });
+  assert.equal((await readCoachingLead(lead.id)).payment.sessionId, "cs_test_2");
+  world.finish("cs_test_2");
+  await updateCoachingLead(lead.id, { sessionCount: 2 });
+  assert.match((await open(lead)).headers.get("location"), /booking=paid/);
+  assert.equal(world.sessions.size, 2);
+
+  // Checkouts opened before this field existed stay valid.
+  const old = await newLead();
+  await open(old);
+  delete world.sessions.get("cs_test_3").metadata.sessionCount;
+  assert.equal((await open(old)).headers.get("location"), "https://checkout.stripe.com/cs_test_3");
+});
+
+test("the booking form checks the session count", async t => {
+  const world = setup(t);
+  const { leadId } = await submit({ sessionCount: "4" });
+  assert.equal((await readCoachingLead(leadId)).sessionCount, 4);
+  assert.equal(world.posts[0].fields.find(field => field.name === "Sessions").value, "4");
+  assert.match((await submit({ sessionCount: "1" })).error, /starts at 2 sessions/);
+  for (const sessionCount of ["0", "53", "2.5", "-1", "", null, {}]) {
+    assert.match((await submit({ sessionCount })).error, /whole number of sessions/, String(sessionCount));
+  }
+  assert.equal((await readCoachingLead((await submit()).leadId)).sessionCount, 2, "older forms start at the minimum");
+});
+
+/* -- Clients buying more sessions -------------------------------------------- */
+const code = "HONE-1";
+const player = { id: "c1", name: "Player", clientCode: code, game: "Overwatch 2", coachId: "hq1", coachIds: ["hq1", "hq2"], discord: "player" };
+const team = [{ id: "hq1", name: "Santana", publicCoachId: "santana" }, { id: "hq2", name: "psev" }];
+const readWorkspace = world => JSON.parse(world.blobs.get("/fixture/site:coachsbc-workspace/shared/team-workspace-v2").body);
+const view = async () => (await (await clientWorkspace(new Request(`${site}/api/client-workspace`, { headers: { "x-client-code": code } }))).json()).data;
+const ask = async item => {
+  const response = await clientWorkspace(new Request(`${site}/api/client-workspace`, {
+    method: "PUT", body: JSON.stringify({ code, changes: { sessionRequests: [item] } }),
+  }));
+  return { status: response.status, ...await response.json() };
+};
+const pay = async (requestId, as = code) => {
+  const response = await sessionCheckout(new Request(`${site}/api/session-checkout`, { method: "POST", body: JSON.stringify({ code: as, requestId }) }));
+  return { code: response.status, ...await response.json() };
+};
+const buy = (fields = {}) => ask({ id: "r1", packageId: "duo:psev+ash", unitAmount: 2500, sessionCount: 4, consent: true, preferredTimes: "Tuesdays", ...fields });
+
+test("clients are offered the public packages for their game and coaches", async t => {
+  const world = setup(t);
+  setWorkspace(world, { coaches: team, clients: [player] });
+  const { client } = await view();
+  assert.deepEqual(client.assignedCoachNames, ["Santana", "psev"]);
+  assert.deepEqual(client.offers.map(offer => [offer.id, offer.unitAmount, offer.minimum, offer.maximum, offer.coachNames, offer.coachId]), [
+    ["guide:owtank", 2000, 1, 52, ["Santana"], "hq1"], ["duo:psev+ash", 2500, 2, 52, [], ""],
+  ]);
+  // Not their coach, and not open to new players.
+  setWorkspace(world, { coaches: team, clients: [{ ...player, coachId: "hq2", coachIds: ["hq2"] }] });
+  assert.deepEqual((await view()).client.offers.map(offer => offer.id), ["duo:psev+ash"]);
+  for (const changes of [{ game: "Valorant" }, { archivedAt: "2026-01-01" }]) {
+    setWorkspace(world, { coaches: team, clients: [{ ...player, ...changes }] });
+    assert.deepEqual((await view()).client.offers, []);
+  }
+  setWorkspace(world, { coaches: team, clients: [player] });
+  globalThis.Netlify.env.delete("STRIPE_SECRET_KEY");
+  assert.deepEqual((await view()).client.offers, []);
+  assert.equal((await pay("r1")).code, 503);
+});
+
+test("a client buys several sessions once, and they land in their package", async t => {
+  const world = setup(t);
+  setWorkspace(world, { coaches: team, clients: [player], cloud: { revision: 7 } });
+  const saved = await buy();
+  assert.equal(saved.status, 200);
+  assert.deepEqual([saved.data.client.sessionRequests[0].paidAt, saved.data.client.packages], ["", []]);
+  assert.deepEqual(await pay("r1"), { code: 200, url: "https://checkout.stripe.com/cs_test_1" });
+  assert.deepEqual(await pay("r1"), { code: 200, url: "https://checkout.stripe.com/cs_test_1" });
+  const { form } = world.creates[0];
+  assert.equal(world.creates.length, 1);
+  assert.deepEqual([form.get("line_items[0][quantity]"), form.get("line_items[0][price_data][unit_amount]")], ["4", "2500"]);
+  assert.equal(form.get("line_items[0][adjustable_quantity][enabled]"), null);
+  assert.equal(form.get("success_url"), `${site}/apps/client/?checkout=success`);
+
+  world.finish("cs_test_1");
+  // The client's return and repeated webhooks record it once between them.
+  assert.equal((await pay("r1")).status, "paid");
+  await completed(world, "cs_test_1");
+  await completed(world, "cs_test_1", { id: "evt_again" });
+  const [client] = readWorkspace(world).clients;
+  assert.equal(client.packages.length, 1);
+  const { total, used, price, paid, status } = client.packages[0];
+  assert.deepEqual([total, used, price, paid, status], [4, 0, 100, true, "paid"]);
+  assert.ok(client.sessionRequests[0].paidAt);
+  assert.equal(client.sessionRequests[0].acceptedPolicies.terms, "2026-12-19");
+  assert.equal((await view()).client.sessionsRemaining, 4);
+  assert.deepEqual(world.posts.map(post => post.title), ["[TEST] Client bought sessions — Player"]);
+  assert.equal(world.posts[0].fields.find(field => field.name === "Sessions").value, "4");
+});
+
+test("a purchase needs a current price, a valid count and consent", async t => {
+  const world = setup(t);
+  setWorkspace(world, { coaches: team, clients: [player] });
+  assert.match((await buy({ unitAmount: 100 })).error, /prices have changed/);
+  assert.match((await buy({ packageId: "guide:dlgamesense", unitAmount: 1500 })).error, /prices have changed/);
+  assert.match((await buy({ sessionCount: 1 })).error, /starts at 2 sessions/);
+  assert.match((await buy({ sessionCount: 60 })).error, /1 to 52/);
+  assert.match((await buy({ consent: false })).error, /Agree to the terms/);
+  assert.equal(readWorkspace(world).clients[0].sessionRequests, undefined);
+  // A plain request can't be paid, and neither can someone else's.
+  await ask({ id: "plain", message: "Hi", sessionCount: 3, purchasePackage: true, paidAt: "2026-01-01" });
+  const [plain] = readWorkspace(world).clients[0].sessionRequests;
+  assert.deepEqual([plain.sessionCount, plain.purchasePackage, plain.paidAt], [3, undefined, undefined]);
+  assert.equal((await pay("plain")).code, 404);
+  await buy();
+  assert.equal((await pay("r1", "WRONG")).code, 404);
+  assert.equal((await pay("r1", "")).code, 404);
+  assert.equal(world.creates.length, 0);
+});
+
+test("refunding a client purchase removes what is left, and an HQ save can't undo it", async t => {
+  const world = setup(t);
+  setWorkspace(world, { coaches: team, clients: [player] });
+  const before = readWorkspace(world);
+  await buy();
+  await pay("r1");
+  world.finish("cs_test_1");
+  await completed(world, "cs_test_1");
+  const save = async data => coachWorkspace(new Request(`${site}/api/coach-workspace`, {
+    method: "PUT", headers: { Authorization: "Bearer " + createSession() },
+    body: JSON.stringify({ data, baseRevision: readWorkspace(world).cloud.revision }),
+  }));
+
+  // An HQ tab that never saw the purchase.
+  await save({ ...before, clients: [{ ...player, rank: "Diamond" }] });
+  let [client] = readWorkspace(world).clients;
+  assert.deepEqual([client.rank, client.packages[0].total, Boolean(client.sessionRequests[0].paidAt)], ["Diamond", 4, true]);
+
+  // Coaches own the count. Stripe owns the money.
+  const edited = readWorkspace(world);
+  Object.assign(edited.clients[0].packages[0], { total: 3, used: 1, price: 1, paid: false });
+  edited.clients[0].sessionRequests[0].status = "dismissed";
+  await save(edited);
+  [client] = readWorkspace(world).clients;
+  assert.deepEqual([client.packages[0].total, client.packages[0].used, client.packages[0].price, client.packages[0].paid], [3, 1, 100, true]);
+  assert.equal(client.sessionRequests[0].status, "dismissed");
+
+  world.finish("cs_test_1", { amount_refunded: 2500 });
+  await deliver("charge.refunded", { id: "ch_1", payment_intent: "pi_cs_test_1" }, { id: "evt_part" });
+  [client] = readWorkspace(world).clients;
+  assert.deepEqual([client.packages[0].status, client.packages[0].price, client.packages[0].total], ["partly refunded", 75, 3]);
+  world.finish("cs_test_1", { amount_refunded: 10000, refunded: true });
+  await deliver("charge.refunded", { id: "ch_1", payment_intent: "pi_cs_test_1" }, { id: "evt_full" });
+  await save(edited);
+  [client] = readWorkspace(world).clients;
+  assert.deepEqual([client.packages[0].status, client.packages[0].price, client.packages[0].total], ["refunded", 0, 1]);
+  assert.equal((await view()).client.sessionsRemaining, 0);
+  assert.deepEqual(world.posts.map(post => post.title.split(" — ")[0]),
+    ["[TEST] Client bought sessions", "[TEST] Payment partly refunded", "[TEST] Payment refunded"]);
+});
+
+test("an expired client checkout opens a new page, and a removed client's payment is reported", async t => {
+  const world = setup(t);
+  setWorkspace(world, { coaches: team, clients: [player] });
+  await buy();
+  await pay("r1");
+  world.sessions.get("cs_test_1").status = "expired";
+  assert.equal((await pay("r1")).url, "https://checkout.stripe.com/cs_test_2");
+  world.finish("cs_test_2");
+  setWorkspace(world, { coaches: team, clients: [] });
+  assert.equal((await completed(world, "cs_test_2")).status, 200);
+  assert.match(world.posts[0].title, /removed client/);
 });

@@ -87,7 +87,7 @@ Today.snapshot = function () {
     .sort((a, b) => (a.dueDate || '').localeCompare(b.dueDate || ''));
   const stalledGoals = Today.stalledGoals().filter(g => visibleIds.has(g.clientId));
   const sessionRequests = DB.clients.flatMap(c => (c.sessionRequests || [])
-    .filter(r => r.status === 'open')
+    .filter(Business.requestReady)
     .map(r => ({ ...r, clientId: c.id, client: c })))
     .filter(r => visibleIds.has(r.clientId))
     .sort((a, b) => (a.createdAt || '').localeCompare(b.createdAt || ''));
@@ -335,7 +335,10 @@ UI.renderers.today = function (el) {
 
   const goalRows = snap.stalledGoals.length ? snap.stalledGoals.map(g => `<div class="today-row"><div><b>${UI.escape(g.title)}</b><small>${UI.escape(g.client.name)} - no update for ${g.days} days${g.progress == null ? '' : ` - ${g.progress}% complete`}</small></div><button class="btn btn-xs btn-ghost" onclick="Today.go('${g.clientId}','${g.plan ? 'plans' : 'dashboard'}')">Open</button></div>`).join('') : Today.empty('No goals have stalled.');
 
-  const sessionRequestRows = snap.sessionRequests.length ? snap.sessionRequests.map(r => `<div class="today-row"><div><b>${UI.escape(r.client.name)}</b><small>${r.preferredTimes ? UI.escape(r.preferredTimes) : 'No preferred time given'}${r.message ? ' - ' + UI.escape(r.message) : ''} - ${UI.fmtDate(r.createdAt)}</small></div><div class="flex gap-sm"><button class="btn btn-xs btn-primary" onclick="Today.sessionRequestSchedule('${r.clientId}','${r.id}')">Schedule</button><button class="btn btn-xs btn-ghost" onclick="Today.sessionRequestResolve('${r.clientId}','${r.id}','dismissed')">Dismiss</button></div></div>`).join('') : Today.empty('No open session requests.');
+  const sessionRequestRows = snap.sessionRequests.length ? snap.sessionRequests.map(r => `<div class="today-row">
+    <div><b>${UI.escape(r.client.name)} · ${UI.escape(Business.requestLabel(r))}</b>
+      <small>${r.preferredTimes ? UI.escape(r.preferredTimes) : 'No preferred time given'}${r.message ? ' - ' + UI.escape(r.message) : ''} - ${UI.fmtDate(r.createdAt)}</small></div>
+    <div class="flex gap-sm"><button class="btn btn-xs btn-primary" onclick="Today.sessionRequestSchedule('${r.clientId}','${r.id}')">Schedule</button><button class="btn btn-xs btn-ghost" onclick="Today.sessionRequestResolve('${r.clientId}','${r.id}','dismissed')">Dismiss</button></div></div>`).join('') : Today.empty('No open session requests.');
 
   const reminderRows = snap.reminders.length ? snap.reminders.map(r => {
     const c = getClient(r.clientId);
@@ -419,12 +422,15 @@ Today.sessionRequestResolve = function (clientId, requestId, status) {
   if (!r) return;
   r.status = status || 'resolved';
   r.resolvedAt = new Date().toISOString();
+  c.updatedAt = r.resolvedAt;
   saveDB(); UI.refresh();
 };
 Today.sessionRequestSchedule = function (clientId, requestId) {
+  const client = getClient(clientId);
+  const request = client?.sessionRequests?.find(item => item.id === requestId);
+  if (clientIsArchived(client) || !Business.requestReady(request)) return;
   Today.activate(clientId);
-  Today.sessionRequestResolve(clientId, requestId, 'scheduled');
-  Business.scheduleEdit();
+  Business.scheduleEdit('', '', request);
 };
 
 

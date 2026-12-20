@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { getStore } from "@netlify/blobs";
 import { COACHING_FOCUSES } from "../../apps/shared/coaching-focus.mjs";
+import { parseSessionCount } from "../../apps/shared/session-count.mjs";
 
 export const LEAD_STATUSES = ["New", "Contacted", "Qualified", "Booked", "Closed", "Archived"];
 export const MONEY_RECEIVED = ["paid", "partly refunded", "refunded", "disputed"];
@@ -27,6 +28,7 @@ function leadFields(input = {}) {
     rank: oneLine(input.rank, 80),
     role: oneLine(input.role, 120),
     service: oneLine(input.service, 80),
+    sessionCount: parseSessionCount(input.sessionCount) || 1,
     availability: oneLine(input.availability, 200),
     vodUrl: oneLine(input.vodUrl, 500),
     goals: clean(input.goals, 1800),

@@ -37,18 +37,20 @@ Coaches.currency = value => Number(value || 0).toLocaleString('en-CA', {
 });
 
 Coaches.forSession = function (session) {
-  const assigned = getClient(session.clientId)?.coachId;
+  const [assigned] = clientCoachIds(getClient(session.clientId));
   return DB.coaches.find(coach => coach.id === session.coachId) || DB.coaches.find(coach => coach.id === assigned);
 };
 
 Coaches.metrics = function (coach) {
-  const assignedClients = DB.clients.filter(client => client.coachId === coach.id);
+  const assignedClients = DB.clients.filter(client => clientCoachIds(client).includes(coach.id));
   const clients = assignedClients.filter(client => !clientIsArchived(client));
-  const assignedIds = new Set(assignedClients.map(client => client.id));
-  const sessions = DB.sessions.filter(session => session.coachId === coach.id || assignedIds.has(session.clientId));
+  // Shared clients appear on each roster. Count each package and logged session once.
+  const primaryClients = assignedClients.filter(client => clientCoachIds(client)[0] === coach.id);
+  const primaryIds = new Set(primaryClients.map(client => client.id));
+  const sessions = DB.sessions.filter(session => session.coachId ? session.coachId === coach.id : primaryIds.has(session.clientId));
   const upcoming = DB.scheduled.filter(item => !item.done && !item.cancelled && !item.hidden && item.date >= UI.today()
     && !clientIsArchived(getClient(item.clientId)) && Coaches.forSession(item)?.id === coach.id);
-  const packages = assignedClients.flatMap(client => client.packages || []);
+  const packages = primaryClients.flatMap(client => client.packages || []);
   const collected = packages.filter(pkg => pkg.paid).reduce((sum, pkg) => sum + Number(pkg.price || 0), 0);
   const outstanding = packages.filter(pkg => !pkg.paid).reduce((sum, pkg) => sum + Number(pkg.price || 0), 0);
   return { clients, sessions, upcoming, collected, outstanding };
@@ -113,7 +115,7 @@ Coaches.render = function (el) {
   const allMetrics = coaches.map(Coaches.metrics);
   const totalRevenue = allMetrics.reduce((sum, item) => sum + item.collected, 0);
   const roster = activeClients();
-  const assigned = new Set(roster.filter(client => client.coachId).map(client => client.id)).size;
+  const assigned = roster.filter(client => clientCoachIds(client).length).length;
   el.innerHTML = `<div class="page-head">
     <div><div class="kicker">TEAM WORKSPACE</div><h1>Coaches</h1><div class="sub">Manage profiles, assignments, workload, and who is currently using the program.</div></div>
     <button class="btn btn-primary" onclick="Coaches.edit()">+ Add coach</button>
@@ -122,7 +124,7 @@ Coaches.render = function (el) {
     <div class="stat-tile"><div class="label">Coaches</div><div class="value">${coaches.length}</div><small>team profiles</small></div>
     <div class="stat-tile"><div class="label">Assigned clients</div><div class="value">${assigned}</div><small>${roster.length - assigned} unassigned</small></div>
     <div class="stat-tile"><div class="label">Upcoming sessions</div><div class="value">${allMetrics.reduce((sum, item) => sum + item.upcoming.length, 0)}</div><small>across the team</small></div>
-    <div class="stat-tile"><div class="label">Collected revenue</div><div class="value accent">${Coaches.currency(totalRevenue)}</div><small>assigned packages</small></div>
+    <div class="stat-tile"><div class="label">Collected revenue</div><div class="value accent">${Coaches.currency(totalRevenue)}</div><small>by primary coach</small></div>
   </div>
   <div class="coach-team-grid">
     ${coaches.map((coach, index) => Coaches.card(coach, allMetrics[index])).join('')}
@@ -252,7 +254,7 @@ Coaches.use = function (id) {
 };
 
 Coaches.showClients = function (id) {
-  const assigned = activeClients().filter(client => client.coachId === id);
+  const assigned = activeClients().filter(client => clientCoachIds(client).includes(id));
   UI.modal(`<div class="modal-head"><h2>${UI.escape((DB.coaches.find(coach => coach.id === id) || {}).name || 'Coach')} - Clients</h2><button class="close-x" onclick="UI.closeModal()">&times;</button></div>
     ${assigned.length ? assigned.map(client => `<button class="coach-assigned-client" onclick="UI.closeModal();Clients.setActive('${client.id}');App.nav('dashboard')"><span class="avatar">${UI.escape(UI.initials(client.name))}</span><span><b>${UI.escape(client.name)}</b><small>${UI.escape(client.game || '')} · ${UI.escape(client.rank || 'Unranked')}</small></span></button>`).join('') : UI.emptyState('—', 'No assigned clients', 'Assign this coach from any client profile.')}
     <div class="modal-foot"><button class="btn btn-ghost" onclick="UI.closeModal()">Close</button></div>`);
@@ -263,15 +265,35 @@ Coaches.remove = function (id) {
   if (!coach) return;
   if (DB.coaches.length <= 1) return UI.toast('Keep at least one coach profile.', 'bad');
   const replacement = DB.coaches.find(item => item.id !== id);
-  const assigned = DB.clients.filter(client => client.coachId === id).length;
-  UI.confirm(`Remove ${coach.name}? ${assigned ? `${assigned} assigned client${assigned === 1 ? '' : 's'} will be reassigned to ${replacement.name}.` : 'This cannot be undone.'}`, () => {
-    DB.clients.filter(client => client.coachId === id).forEach(client => { client.coachId = replacement.id; });
+  const assignedClients = () => DB.clients.filter(client => clientCoachIds(client).includes(id));
+  const retained = client => clientCoachIds(client).filter(coachId => coachId !== id && DB.coaches.some(item => item.id === coachId));
+  const assigned = assignedClients();
+  const solo = assigned.filter(client => !retained(client).length).length;
+  const message = [
+    `Remove ${coach.name}?`,
+    assigned.length > solo && 'Shared clients will keep their other coaches. The next coach becomes primary if needed.',
+    solo && `${solo} client${solo === 1 ? '' : 's'} with no other coach will move to ${replacement.name}.`,
+    'This cannot be undone.',
+  ].filter(Boolean).join(' ');
+  UI.confirm(message, () => {
+    // Sync can replace workspace records while the confirmation is open.
+    if (!DB.coaches.some(item => item.id === replacement.id)) return Coaches.remove(id);
+    const now = new Date().toISOString();
+    assignedClients().forEach(client => {
+      const coachIds = retained(client);
+      if (!coachIds.length) coachIds.push(replacement.id);
+      Object.assign(client, { coachIds, coachId: coachIds[0], updatedAt: now });
+    });
+    DB.teams.filter(team => team.coachIds?.includes(id)).forEach(team => {
+      team.coachIds = team.coachIds.filter(coachId => coachId !== id);
+      team.updatedAt = now;
+    });
     DB.coaches = DB.coaches.filter(item => item.id !== id);
     if (Access.currentCoachId === id) Access.currentCoachId = replacement.id;
     if (Cal.connections[id]) Cal.disconnect(id).catch(error => UI.toast(error.message || 'Could not disconnect Cal.com.', 'bad'));
     saveDB();
     Access.updateNav();
-    UI.toast('Coach removed and clients reassigned.', 'good');
+    UI.toast('Coach removed.', 'good');
     UI.refresh();
   }, { yes: 'Remove coach' });
 };

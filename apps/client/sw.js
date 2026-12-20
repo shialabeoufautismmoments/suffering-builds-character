@@ -1,12 +1,13 @@
 // Precaches the app shell so the client app opens and runs offline; the
 // offline change-queue in app.js then holds any edits until the connection
 // returns. Bump CACHE to force clients onto a new shell after a deploy.
-const CACHE = 'coachsbc-client-v12';
+const CACHE = 'coachsbc-client-v13';
 const SHELL = [
   './',
   './index.html',
   './app.js',
   './availability.js',
+  './session-booking.js',
   '../shared/overwatch-catalog.mjs',
   './web-client-api.js',
   './styles.css',

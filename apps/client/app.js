@@ -137,6 +137,7 @@ async function boot() {
   const cache = await window.clientApi.cacheGet();
   State.code = cache.lastCode || '';
   State.data = cache.workspace || null;
+  await Booking.handleReturn();
   if (State.data && State.code) {
     State.since = computeSinceLastVisit();
     markSeen();
@@ -473,7 +474,8 @@ function renderToday() {
       </div>
       <div class="stat"><div class="label">Due today</div><div class="value ${dueOrOverdue.length ? 'warn' : 'good'}">${dueOrOverdue.length}</div><div class="muted">homework item${dueOrOverdue.length === 1 ? '' : 's'}</div></div>
       <div class="stat"><div class="label">Prescriptions on pace</div><div class="value">${prescriptions.filter(p => p.onPace).length}/${prescriptions.length}</div><div class="muted">this week</div></div>
-      <div class="stat"><div class="label">Next session</div><div class="value" style="font-size:1.1rem">${next ? fmt(next.date) : 'Not scheduled'}</div><div class="muted">${next && next.time ? next.time : next ? '' : 'Ask your coach to book one'}</div></div>
+      <div class="stat"><div class="label">Next session</div><div class="value" style="font-size:1.1rem">${next ? fmt(next.date) : 'Not scheduled'}</div><div class="muted">${next ? E([next.time, next.coachName].filter(Boolean).join(' · ')) : ''}</div>
+        <button class="btn btn-sm mt" onclick="nav('sessions')">Book sessions</button></div>
       ${pkgs.length ? `<div class="stat"><div class="label">Sessions remaining</div><div class="value ${client().sessionsRemaining ? 'accent' : 'warn'}">${client().sessionsRemaining}</div><div class="muted">across ${pkgs.length} package${pkgs.length === 1 ? '' : 's'}</div></div>` : ''}
     </div>
     ${activePlan ? `<div class="card mb">
@@ -653,43 +655,21 @@ function homeworkRowHtml(session, homework) {
 
 function renderSessions() {
   const rows = sessions().slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-  const requests = sessionRequests().slice().sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  const coaches = client().assignedCoachNames || [];
   const upcoming = scheduled().slice().sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
-  const statusLabel = { open: 'Waiting on coach', scheduled: 'Scheduled', dismissed: 'Handled' };
-  const statusStyle = { open: 'color:var(--warn);border-color:var(--warn)', scheduled: 'color:var(--good);border-color:var(--good)', dismissed: '' };
-  return `<div class="page-head"><div><h1>Sessions</h1><div class="sub">Request your next session and review recaps your coach wrote up.</div></div></div>
+  return `<div class="page-head"><div><h1>Sessions</h1><div class="sub">${coaches.length
+    ? `Your coach${coaches.length > 1 ? 'es' : ''} · ${E(coaches.join(', '))}` : 'Book sessions and review your recaps.'}</div></div></div>
     ${pendingFeedback().length ? `<div class="banner"><span><b>${pendingFeedback().length} completed session${pendingFeedback().length === 1 ? '' : 's'}</b> waiting for your feedback.</span><button class="btn btn-sm btn-primary" onclick="nav('feedback')">Leave feedback</button></div>` : ''}
     <div class="card mb"><div class="card-head"><h2>Upcoming Sessions</h2></div>
-      ${upcoming.length ? upcoming.map(s => `<div class="list-row"><div><b>${fmt(s.date)}${s.time ? ' - ' + E(s.time) : ''}</b>${s.notes ? `<div class="muted">${E(s.notes)}</div>` : ''}</div></div>`).join('') : '<div class="empty">No upcoming sessions scheduled yet.</div>'}
+      ${upcoming.length ? upcoming.map(s => `<div class="list-row"><div><b>${fmt(s.date)}${s.time ? ' - ' + E(s.time) : ''}</b>${s.coachName ? ' · ' + E(s.coachName) : ''}${s.notes ? `<div class="muted">${E(s.notes)}</div>` : ''}</div></div>`).join('') : '<div class="empty">No upcoming sessions scheduled yet.</div>'}
     </div>
+    ${Booking.render()}
     ${typeof Availability === 'undefined' ? '' : Availability.render()}
-    <div class="card mb"><div class="card-head"><h2>Request your next session</h2></div>
-      <form onsubmit="submitSessionRequest(event)">
-        <div class="row"><input id="sr-times" placeholder="Preferred day/time (e.g. Tue evenings, Sat after 2pm)"></div>
-        <label class="field"><span>Message (optional)</span><textarea id="sr-message" placeholder="Anything your coach should know..."></textarea></label>
-        <button class="btn btn-primary">Send request</button>
-      </form>
-      ${requests.length ? requests.map(r => `<div class="list-row-block">
-        <div class="split">
-          <div>${r.preferredTimes ? `<b>${E(r.preferredTimes)}</b>` : '<b>No preferred time given</b>'}${r.message ? `<div class="muted small">${E(r.message)}</div>` : ''}</div>
-          <span class="pill" style="${statusStyle[r.status] || ''}">${statusLabel[r.status] || r.status}</span>
-        </div>
-        <div class="muted small mt">Sent ${fmt(r.createdAt)}</div>
-      </div>`).join('') : ''}
-    </div>
     ${rows.length ? rows.map(s => `<div class="card mb">
-      <div class="card-head"><h2>${s.topics ? E(s.topics) : 'Session'}</h2><span class="pill">${fmt(s.date)}</span></div>
+      <div class="card-head"><h2>${s.topics ? E(s.topics) : 'Session'}${s.coachName ? ' · ' + E(s.coachName) : ''}</h2><span class="pill">${fmt(s.date)}</span></div>
       ${s.notes ? `<p class="mb" style="white-space:pre-wrap">${E(s.notes)}</p>` : '<p class="muted mb">No written recap for this session.</p>'}
       ${(s.homework || []).length ? `<h2 class="mb">Homework from this session</h2>${s.homework.map(h => `<div class="list-row"><div><b style="${h.done ? 'text-decoration:line-through;color:var(--dim)' : ''}">${E(h.text)}</b><div class="muted">${E(h.type)}${h.dueDate ? ' - due ' + fmt(h.dueDate) : ''}</div></div><span class="pill" style="${h.done ? '' : 'color:var(--warn);border-color:var(--warn)'}">${h.done ? 'Done' : 'Open'}</span></div>`).join('')}` : ''}
     </div>`).join('') : '<div class="empty">No session notes yet.</div>'}`;
-}
-
-function submitSessionRequest(event) {
-  event.preventDefault();
-  const preferredTimes = document.getElementById('sr-times').value.trim();
-  const message = document.getElementById('sr-message').value.trim();
-  if (!preferredTimes && !message) return toast('Add a preferred time or message.', 'bad');
-  return syncChanges({ sessionRequests: [{ id: uid(), preferredTimes, message }] }, 'Session request sent to your coach.');
 }
 
 function renderNotes() {
@@ -989,6 +969,7 @@ async function logout() {
   State.code = '';
   State.data = null;
   State.since = null;
+  Booking.returned = Booking.returnId = '';
   if (typeof Availability !== 'undefined') Availability.owner = null;
   await window.clientApi.cacheSet({});
   renderLogin();
