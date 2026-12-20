@@ -39,6 +39,12 @@
       "name": "Deadlock Gamesense Coaching",
       "featured": true,
       "support": "Eff0rt will review your Deadlock gameplay and help you improve it over the course of an hour.",
+      "discounts": [
+        {
+          "sessions": 4,
+          "percentOff": 15
+        }
+      ],
       "sourceType": "Manual",
       "id": "dlgamesense",
       "features": "",
