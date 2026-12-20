@@ -594,14 +594,14 @@ test("a client who buys the Bootcamp gets its linked template and every session 
   const offers = (await view()).client.offers;
   assert.deepEqual(offers.map(offer => offer.template?.total), [undefined, 8, undefined], "a per-session package keeps its own count");
 
-  const saved = await buy({ packageId: "guide:overwatchbundle", unitAmount: 20000, sessionCount: 1 });
+  const saved = await buy({ packageId: "guide:overwatchbundle", unitAmount: campPrice, sessionCount: 1 });
   assert.equal(saved.data.client.sessionRequests[0].sessionsIncluded, 8);
   // What they were sold doesn't change if a coach edits the template before they pay.
   const edited = readWorkspace(world);
   edited.packageTemplates[0].total = 2;
   setWorkspace(world, edited);
   await pay("r1");
-  assert.deepEqual(line(world.creates[0]), ["1", "20000", null, null]);
+  assert.deepEqual(line(world.creates[0]), ["1", String(campPrice), null, null]);
   world.finish("cs_test_1");
   await completed(world, "cs_test_1");
   await completed(world, "cs_test_1", { id: "evt_again" });
@@ -610,7 +610,7 @@ test("a client who buys the Bootcamp gets its linked template and every session 
     const [client] = readWorkspace(world).clients;
     assert.equal(client.packages.length, 1);
     const { name, total, used, price, paid, templateId } = client.packages[0];
-    assert.deepEqual([name, total, used, price, paid, templateId], ["[TEST] Bootcamp", 8, 0, 200, true, "t1"]);
+    assert.deepEqual([name, total, used, price, paid, templateId], ["[TEST] Bootcamp", 8, 0, campPrice / 100, true, "t1"]);
     assert.equal(client.sessionRequests.find(item => item.id === "r1").sessionCount, 8);
   };
   check();
