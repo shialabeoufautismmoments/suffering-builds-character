@@ -1,5 +1,8 @@
 import { getStore } from "@netlify/blobs";
 import { OVERWATCH_CATALOG } from "../../apps/shared/overwatch-catalog.mjs";
+import { countLabel, parseSessionCount } from "../../apps/shared/session-count.mjs";
+import { assignedCoachIds, clientOffers } from "../lib/client-purchases.mjs";
+import { acceptedPolicies } from "../lib/policies.mjs";
 
 const json = (body, status = 200) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -86,8 +89,10 @@ function publicTeam(workspace, client) {
   };
 }
 
-function clientView(workspace, client) {
+function clientView(workspace, client, offers) {
   const clientId = client.id;
+  const coachNames = new Map((workspace.coaches || []).map(coach => [coach.id, coach.name]));
+  const assignedCoachNames = assignedCoachIds(client).map(id => coachNames.get(id)).filter(Boolean);
   const sessions = (workspace.sessions || []).filter(session => session.clientId === clientId);
   const feedback = (workspace.feedback || []).filter(item => item.clientId === clientId).map(item => ({
     id: item.id,
@@ -104,7 +109,10 @@ function clientView(workspace, client) {
     updatedAt: item.updatedAt || ""
   }));
   const scheduled = (workspace.scheduled || []).filter(item => item.clientId === clientId && !item.done)
-    .map(item => ({ id: item.id, date: item.date || "", time: item.time || "", startAt: item.startAt || "", notes: item.notes || "" }));
+    .map(item => ({
+      id: item.id, date: item.date || "", time: item.time || "", startAt: item.startAt || "", notes: item.notes || "",
+      coachName: coachNames.get(item.coachId) || assignedCoachNames[0] || ""
+    }));
   const packages = (client.packages || []).map(p => ({
     name: p.name || "Package",
     total: num(p.total),
@@ -153,6 +161,8 @@ function clientView(workspace, client) {
       id: client.id,
       name: client.name || "",
       game: client.game || "",
+      assignedCoachNames,
+      offers,
       rank: client.rank || "",
       notes: client.notes || "",
       goals: client.goals || [],
@@ -161,7 +171,17 @@ function clientView(workspace, client) {
       clientKovaaksStats: client.clientKovaaksStats || [],
       discordId: client.discordId || "",
       avatar: client.avatar || "",
-      sessionRequests: client.sessionRequests || [],
+      sessionRequests: (client.sessionRequests || []).map(request => ({
+        id: request.id, message: request.message, preferredTimes: request.preferredTimes,
+        status: request.status, createdAt: request.createdAt,
+        sessionCount: parseSessionCount(request.sessionCount) || 1,
+        // Count the schedule itself, the same way Coach HQ does.
+        scheduledCount: (workspace.scheduled || []).filter(item => !item.cancelled &&
+          (item.requestId === request.id || (request.leadId && item.leadId === request.leadId))).length,
+        ...(request.purchasePackage ? {
+          purchasePackage: true, packageName: request.packageName, unitAmount: request.unitAmount, paidAt: request.paidAt || ""
+        } : {})
+      })),
       clientNotes: client.clientNotes || [],
       packages,
       sessionsRemaining
@@ -181,6 +201,7 @@ function clientView(workspace, client) {
     },
     sessions: sessions.map(session => ({
       id: session.id,
+      coachName: coachNames.get(session.coachId) || "",
       date: session.date || "",
       durationMin: num(session.durationMin),
       topics: session.topics || "",
@@ -331,15 +352,37 @@ function applyAvatar(client, input) {
   if (id) client.discordId = id;
 }
 
-function applySessionRequest(client, input) {
+// Returns the problem to show, or "" when the request is fine.
+function sessionRequestError(input, offers) {
+  const count = parseSessionCount(input?.sessionCount);
+  if (!count) return "Choose a whole number of sessions from 1 to 52.";
+  if (!input.packageId) return "";
+  const offer = offers.find(item => item.id === input.packageId);
+  // The client agreed to the price on their screen. Never charge a different one.
+  if (!offer || input.unitAmount !== offer.unitAmount) return "Packages or prices have changed. Refresh and try again.";
+  if (count < offer.minimum) return `This package starts at ${countLabel(offer.minimum)}.`;
+  if (count > offer.maximum) return `You can buy ${countLabel(offer.maximum)} of this package at a time.`;
+  return input.consent === true ? "" : "Agree to the terms and cancellation policy before paying.";
+}
+
+function applySessionRequest(client, input, offers) {
   client.sessionRequests ||= [];
+  const id = typeof input.id === "string" && /^[\w-]{1,80}$/.test(input.id) ? input.id : uid();
+  if (client.sessionRequests.some(request => request.id === id)) return;
   const message = clean(input.message, 2000).trim();
   const preferredTimes = clean(input.preferredTimes, 300).trim();
-  if (!message && !preferredTimes) return;
+  const offer = offers.find(item => item.id === input.packageId);
+  if (!message && !preferredTimes && !offer) return;
   client.sessionRequests.push({
-    id: clean(input.id, 80) || uid(),
+    id,
     message,
     preferredTimes,
+    sessionCount: parseSessionCount(input.sessionCount),
+    // Coaches see a purchase as ready to schedule once Stripe confirms the payment.
+    ...(offer ? {
+      purchasePackage: true, packageId: offer.id, packageName: offer.name, service: offer.service,
+      unitAmount: offer.unitAmount, coachId: offer.coachId, acceptedPolicies: acceptedPolicies(),
+    } : {}),
     status: "open",
     source: "client-app",
     createdAt: new Date().toISOString()
@@ -374,7 +417,7 @@ function applySessionFeedback(workspace, client, input) {
     id: existing?.id || clean(input.id, 80) || uid(),
     clientId: client.id,
     sessionId,
-    coachId: existing?.coachId || session.coachId || client.coachId || "",
+    coachId: existing?.coachId || session.coachId || client.coachId || client.coachIds?.[0] || "",
     rating,
     privateNote: clean(input.privateNote, 4000),
     issue,
@@ -471,7 +514,7 @@ export default async (request) => {
     const code = normalizeCode(request.headers.get("x-client-code") || url.searchParams.get("code"));
     const client = findClient(workspace, code);
     if (!client) return json({ error: "Invalid client code." }, 401);
-    return json({ data: clientView(workspace, client) });
+    return json({ data: clientView(workspace, client, await clientOffers(workspace, client)) });
   }
 
   if (request.method === "PUT") {
@@ -479,6 +522,10 @@ export default async (request) => {
     const client = findClient(workspace, body.code);
     if (!client) return json({ error: "Invalid client code." }, 401);
     const changes = body.changes || {};
+    const requests = (Array.isArray(changes.sessionRequests) ? changes.sessionRequests : []).slice(0, 10);
+    const offers = await clientOffers(workspace, client);
+    const problem = requests.map(item => sessionRequestError(item, offers)).find(Boolean);
+    if (problem) return json({ error: problem }, 400);
     (changes.matches || []).slice(0, 25).forEach(match => applyMatch(workspace, client, match));
     (changes.kovaaksStats || []).slice(0, 50).forEach(stat => applyKovaaksStat(client, stat));
     (changes.homework || []).slice(0, 50).forEach(item => applyHomework(workspace, client, item));
@@ -486,7 +533,7 @@ export default async (request) => {
     (changes.goalCheckIns || []).slice(0, 50).forEach(item => applyGoal(client, item));
     (changes.vodWatched || []).slice(0, 25).forEach(item => applyVodWatched(workspace, client, item));
     (changes.vodReplies || []).slice(0, 50).forEach(item => applyVodReply(workspace, client, item));
-    (changes.sessionRequests || []).slice(0, 10).forEach(item => applySessionRequest(client, item));
+    requests.forEach(item => applySessionRequest(client, item, offers));
     (changes.clientNotes || []).slice(0, 10).forEach(item => applyClientNote(client, item));
     (changes.sessionFeedback || []).slice(0, 10).forEach(item => applySessionFeedback(workspace, client, item));
     if (changes.avatar) applyAvatar(client, changes.avatar);
@@ -503,7 +550,7 @@ export default async (request) => {
     if (!workspaceRecord?.etag) return json({ error: "The workspace could not be locked for a safe update." }, 409);
     const write = await workspaceStorage.setJSON(key, workspace, { onlyIfMatch: workspaceRecord.etag });
     if (!write.modified) return json({ error: "The workspace changed while syncing. Please retry." }, 409);
-    return json({ data: clientView(workspace, client) });
+    return json({ data: clientView(workspace, client, offers) });
   }
 
   return json({ error: "Method not allowed." }, 405);

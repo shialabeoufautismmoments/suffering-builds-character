@@ -21,6 +21,9 @@ Waitlist.paymentLabel = function ({ payment }) {
   const amount = `$${(payment.amount / 100).toFixed(2)} ${payment.currency.toUpperCase()}`;
   return `${payment.test ? '[TEST] ' : ''}${label}: ${amount}${payment.sessions > 1 ? ` for ${payment.sessions} sessions` : ''}`;
 };
+// Stripe's count is what the player paid for. The form's count is only a request until then.
+Waitlist.sessionCount = lead => Waitlist.isPaid(lead) ? +lead.payment.sessions || 1 : +lead.sessionCount || 1;
+Waitlist.isPaid = lead => ['paid', 'partly refunded', 'refunded', 'disputed'].includes(lead?.payment?.status);
 Waitlist.copyPaymentLink = async function (id) {
   try { await navigator.clipboard.writeText(Waitlist.find(id).paymentUrl); UI.toast('Booking link copied.', 'good'); }
   catch { UI.toast('Could not copy the booking link.', 'bad'); }
@@ -164,6 +167,7 @@ Waitlist.card = function (lead) {
         ${lead.packageName ? `<span>${UI.escape(lead.packageName)} · ${UI.escape(lead.packagePrice)}</span>` : ''}
         ${lead.payment ? `<span><b>${UI.escape(Waitlist.paymentLabel(lead))}</b></span>` : ''}
         ${lead.service ? `<span>${UI.escape(lead.service)}</span>` : ''}
+        ${lead.sessionCount > 1 && !Waitlist.isPaid(lead) ? `<span>${+lead.sessionCount} sessions requested</span>` : ''}
         ${lead.role ? `<span>${UI.escape(lead.role)}</span>` : ''}
         ${lead.referralCode ? `<span>Referral: ${UI.escape(lead.referralCode)}</span>` : ''}
         ${lead.utmCampaign ? `<span>Campaign: ${UI.escape(lead.utmCampaign)}</span>` : ''}
@@ -210,6 +214,7 @@ Waitlist.edit = function (id = '') {
     </div>
     <div class="row">
       <label class="field"><span>Service</span><input id="l-service" value="${f('service')}"></label>
+      <label class="field"><span>Sessions</span><input type="number" min="1" max="52" id="l-sessionCount" value="${lead ? Waitlist.sessionCount(lead) : 1}" ${Waitlist.isPaid(lead) ? 'readonly title="Paid on Stripe"' : ''}></label>
       <label class="field"><span>Status</span><select id="l-status">${Waitlist.statuses.map(value => `<option ${value === status ? 'selected' : ''}>${value}</option>`).join('')}</select></label>
       <label class="field"><span>Assigned coach</span><select id="l-assignedCoachId"><option value="">Unassigned</option>${(DB.coaches || []).map(coach => `<option value="${UI.escape(coach.id)}" ${coach.id === lead?.assignedCoachId ? 'selected' : ''}>${UI.escape(coach.name)}</option>`).join('')}</select></label>
     </div>
@@ -225,7 +230,7 @@ Waitlist.formData = function () {
   const get = key => document.getElementById(`l-${key}`).value.trim();
   return {
     name: get('name'), discord: get('discord'), game: get('game'), rank: get('rank'), role: get('role'),
-    service: get('service'), status: get('status'), assignedCoachId: get('assignedCoachId'),
+    service: get('service'), sessionCount: Number(get('sessionCount')), status: get('status'), assignedCoachId: get('assignedCoachId'),
     availability: get('availability'), vodUrl: get('vodUrl'), goals: get('goals'), internalNotes: get('internalNotes'),
     referralCode: get('referralCode'), utmCampaign: get('utmCampaign'), landingPath: get('landingPath'),
   };
@@ -233,6 +238,7 @@ Waitlist.formData = function () {
 
 Waitlist.save = async function (id = '') {
   const data = Waitlist.formData();
+  if (!Number.isInteger(data.sessionCount) || data.sessionCount < 1 || data.sessionCount > 52) return UI.toast('Enter 1 to 52 sessions.', 'bad');
   if (!data.name && !data.discord) return UI.toast('Add a player name or Discord username.', 'bad');
   const existing = id ? Waitlist.find(id) : null;
   try {
@@ -240,6 +246,7 @@ Waitlist.save = async function (id = '') {
       const result = id
         ? await window.api.coachLeadsPut({ id, ...data })
         : await window.api.coachLeadsPost(data);
+      if (!result.lead) throw new Error(result.error || 'Could not save the lead.');
       if (id) Waitlist.items = Waitlist.items.map(lead => lead.id === id ? result.lead : lead);
       else Waitlist.items.unshift(result.lead);
     } else if (id) {
@@ -288,19 +295,30 @@ Waitlist.convert = function (id) {
   if (!lead) return;
   if ((lead.status || 'New') === 'Booked') return UI.toast('This lead has already been converted.', 'bad');
   const name = lead.name || lead.discord || 'New Client';
-  UI.confirm(`Convert "${name}" to an active client and mark the lead as booked?`, async () => {
+  const paid = lead.payment?.status === 'paid';
+  const count = Waitlist.sessionCount(lead);
+  const summary = paid ? ` They’ll start with ${count} prepaid session${count === 1 ? '' : 's'}.` : '';
+  UI.confirm(`Convert "${name}" to an active client and mark the lead as booked?${summary}`, async () => {
+    const coachId = lead.assignedCoachId || Access.currentCoachId || '';
     const client = {
       id: uid(), name, game: lead.game || 'Overwatch 2', rank: lead.rank || '', role: lead.role || '',
-      discord: lead.discord || '', coachId: lead.assignedCoachId || Access.currentCoachId || '',
+      discord: lead.discord || '', coachId, coachIds: coachId ? [coachId] : [],
       dpi: '', sens: '', cm360: '',
       notes: [lead.packageName && [lead.packageName, lead.packagePrice].join(" · "), lead.coachingFocus && `Coaching focus: ${Waitlist.focusLabel(lead)}`, lead.internalNotes || lead.goals].filter(Boolean).join('\n'),
       goals: lead.goals ? [{ id: uid(), text: lead.goals, done: false, createdAt: new Date().toISOString() }] : [], heroes: [], prs: {}, activity: {},
       referralCode: '', leadId: id, createdAt: new Date().toISOString(),
     };
-    if (lead.payment?.status === 'paid') {
+    if (paid) {
       client.packages = [{
-        id: uid(), name: lead.packageName, total: lead.payment.sessions, used: 0,
+        id: uid(), name: lead.packageName, total: count, used: 0,
         price: lead.payment.amount / 100, paid: true, date: UI.today(),
+      }];
+    }
+    if (paid || count > 1) {
+      // Times the player already picked on Cal.com count toward this through the lead ID.
+      client.sessionRequests = [{
+        id: `lead-${id}`, leadId: id, status: 'open', source: 'website', sessionCount: count, service: lead.service || '',
+        preferredTimes: lead.availability || '', message: '', createdAt: client.createdAt,
       }];
     }
     if (Mechanics.catalogFor(client)) {

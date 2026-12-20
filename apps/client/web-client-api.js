@@ -47,6 +47,15 @@
     },
     availabilityGet: code => availabilityRequest(code),
     availabilityPut: (code, day) => availabilityRequest(code, day),
+    sessionCheckout: async (code, requestId) => {
+      const response = await fetch('/api/session-checkout', {
+        method: 'POST', cache: 'no-store', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code, requestId }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'We couldn’t open checkout. Please try again.');
+      return result;
+    },
     discordAvatarLookup: async (code, discordId) => {
       const response = await fetch(`/api/discord-avatar?id=${encodeURIComponent(discordId)}`, {
         headers: { 'x-client-code': String(code || '') },

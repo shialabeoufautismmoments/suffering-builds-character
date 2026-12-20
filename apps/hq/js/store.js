@@ -2,13 +2,13 @@
    STORE -persistent application state
    ============================================================================= */
 const DB = {
-  clients: [],          // [{ id, name, game, rank, avatar, trackerStats, trackerHistory:[], monthlyReports:{}, developmentPlans:[], ... }]
+  clients: [],          // [{ id, name, coachId, coachIds, game, rank, avatar, trackerStats, trackerHistory:[], monthlyReports:{}, developmentPlans:[], ... }]
   scenarios: {},        // { [name]: { category, subcategory, movement, antiMovement, note } } -shared scenario library
   playlists: [],        // [{ id, clientId, name, scenarios:[{name, reps}], notes, createdAt }]
   vods: [],             // [{ id, clientId, title, reviewStatus, platform, videoId, url, date, scenario, summary, notes:[{id,t,text,tag,severity}], createdAt }]
   matches: [],          // [{ id, clientId, date, type, role, map, mode, heroes:[name], result, rankBefore, rankAfter, sr, enemyComp, replayCode, notes, createdAt }]
   discordMatchUndoLog: [], // Recoverable snapshots of matches removed through Discord
-  sessions: [],         // [{ id, clientId, date, durationMin, prepMinutes, topics, notes, homework:[{id,text,type,dueDate,done}], createdAt }]
+  sessions: [],         // [{ id, clientId, coachId, date, durationMin, prepMinutes, topics, notes, homework:[{id,text,type,dueDate,done}], createdAt }]
   feedback: [],         // [{ id, clientId, sessionId, rating, privateNote, issue, testimonialAllowed, status, createdAt }]
   teams: [],            // [{ id, name, clientIds, coachIds, goals, scrims, mapPool, compositions, ... }]
   referrals: [],        // [{ id, leadId, referrerClientId, referredClientId, status, rewardLabel, ... }]
@@ -57,9 +57,9 @@ function saveDB() {
   if (typeof Sync !== 'undefined') Sync.dirty = true;
   const coachId = typeof Access !== 'undefined' ? Access.currentCoachId : null;
   if (coachId) {
-    // Client and scheduled-session assignments route private DMs. Only their
-    // editors should set them, never an unrelated save by the current coach.
-    ['playlists', 'vods', 'matches', 'sessions', 'feedback', 'teams', 'referrals', 'leads', 'benchmarks', 'reminders', 'packageTemplates'].forEach(key => {
+    // Client and session editors handle their own assignments. An unrelated
+    // save must not change reminder recipients or credit for past sessions.
+    ['playlists', 'vods', 'matches', 'feedback', 'teams', 'referrals', 'leads', 'benchmarks', 'reminders', 'packageTemplates'].forEach(key => {
       (DB[key] || []).forEach(item => {
         if (!item.coachId) item.coachId = coachId;
       });
@@ -76,6 +76,11 @@ function saveDB() {
 /* -- Accessors -------------------------------------------------------------- */
 function activeClient() { return DB.clients.find(c => c.id === DB.activeClientId) || null; }
 function getClient(id) { return DB.clients.find(c => c.id === id) || null; }
+// Keep the primary coach first, including on older profiles with only coachId.
+function clientCoachIds(client) {
+  const ids = Array.isArray(client?.coachIds) ? client.coachIds : [];
+  return [...new Set([client?.coachId, ...ids].filter(Boolean))];
+}
 function clientIsArchived(client) { return !!(client && client.archivedAt); }
 function activeClients() { return DB.clients.filter(client => !clientIsArchived(client)); }
 function selectableClients(includeId = '') {

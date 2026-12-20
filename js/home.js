@@ -1,4 +1,5 @@
-import { matchingPackages, oneTimeCharge } from "../apps/shared/coaching-packages.mjs";
+import { countsSessions, matchingPackages, oneTimeCharge } from "../apps/shared/coaching-packages.mjs";
+import { countLabel } from "../apps/shared/session-count.mjs";
 import { coachingPreset } from "../apps/shared/coaching-focus.mjs";
 import { catalogPromise } from "./coaching-catalog.js";
 
@@ -163,7 +164,7 @@ function setupCoachingIntake(site, overwatch, catalog) {
   document.querySelectorAll("[data-response-time]").forEach(element => { element.textContent = responseTime; });
   const labels = {
     name: "Your name", discord: "Your Discord username", game: "A game", rank: "Your current rank",
-    packageId: "A coaching package", otherGame: "Your game name", coachingFocus: "A coaching focus",
+    packageId: "A coaching package", sessionCount: "The number of sessions", otherGame: "Your game name", coachingFocus: "A coaching focus",
     role: "Your role or heroes", service: "A coaching format", availability: "Your availability and time zone",
     vodUrl: "A complete VOD or replay URL", goals: "What you want to improve", consent: "Your agreement to the policies",
   };
@@ -177,8 +178,10 @@ function setupCoachingIntake(site, overwatch, catalog) {
     const payNow = charge && window.CoachingPages?.takesPayments();
     const note = document.getElementById("coaching-payment-note");
     note.hidden = !item;
-    note.textContent = payNow ? `Next you’ll pay ${usd(charge.unitAmount * charge.minimum)}` +
-      (charge.minimum > 1 ? ` for ${charge.minimum} sessions` : "") + " on Stripe’s secure checkout, then set a time with your coach. Cancel at least 24 hours before your session for a full refund. After that, there’s no refund."
+    const count = sessionCount.disabled ? 1 : sessionCount.valueAsNumber;
+    note.textContent = payNow ? (count > 1
+      ? `Next you’ll pay ${usd(charge.unitAmount * count)} for ${countLabel(count)} on Stripe’s secure checkout, then set a time for your first session. Your coach will plan the rest with you. Cancel at least 24 hours before a session for a full refund of that session. After that, there’s no refund for it.`
+      : `Next you’ll pay ${usd(charge.unitAmount)} on Stripe’s secure checkout, then set a time with your coach. Cancel at least 24 hours before your session for a full refund. After that, there’s no refund.`)
       : charge ? `We’ll confirm your booking on Discord ${responseTime}.`
       : `This session doesn’t have a set price. We’ll confirm the price with you on Discord ${responseTime}.`;
     button.textContent = payNow ? "Continue to payment" : charge ? "Request booking" : "Send request";
@@ -198,7 +201,8 @@ function setupCoachingIntake(site, overwatch, catalog) {
         selectedGame(), focus.selectedOptions[0].text,
         service.value !== "Not sure" && service.value,
         coach.value && coach.selectedOptions[0].text.split(" · ")[0],
-        packagePicker.selectedOptions[0]?.text, packagePrice.textContent
+        packagePicker.selectedOptions[0]?.text, packagePrice.textContent,
+        !sessionCount.disabled && countLabel(sessionCount.valueAsNumber)
       ].filter(Boolean).join(" · ");
       showNextStep();
     }
@@ -213,6 +217,7 @@ function setupCoachingIntake(site, overwatch, catalog) {
     let message = "";
     if (field.validity.valueMissing && field === hero) message = `Select at least one ${active.singular}.`;
     else if (field.validity.valueMissing) message = `${labels[field.name] || "This field"} is required.`;
+    else if (field === sessionCount && !field.validity.valid) message = `Choose between ${field.min} and ${field.max} sessions.`;
     else if (field.validity.typeMismatch) message = "Enter a complete link beginning with http:// or https://.";
     else if (!field.validity.valid) message = "Check this field and try again.";
     field.setAttribute("aria-invalid", String(!!message));
@@ -255,11 +260,27 @@ function setupCoachingIntake(site, overwatch, catalog) {
   window.CoachingPages?.setCatalog(catalog || []);
   let requestedPackage = params.get("package");
   let choices = [];
+  const sessionCount = form.elements.sessionCount;
+  const countTotal = document.getElementById("session-count-total");
+  function showTotal() {
+    const item = choices.find(option => option.id === packagePicker.value);
+    const charge = item && !sessionCount.disabled && oneTimeCharge(item);
+    const count = sessionCount.valueAsNumber;
+    countTotal.textContent = charge && sessionCount.validity.valid
+      ? `${countLabel(count)} × ${usd(charge.unitAmount)} = ${usd(charge.unitAmount * count)}` : "";
+  }
   function showPrice() {
     const item = choices.find(option => option.id === packagePicker.value);
     packagePrice.textContent = item?.price || "";
     if (item) validateField(packagePicker);
+    const counted = Boolean(item && countsSessions({ service: service.value, price: item.price }));
+    document.getElementById("session-count-field").hidden = sessionCount.disabled = !counted;
+    sessionCount.min = (counted && oneTimeCharge(item)?.minimum) || 1;
+    if (counted && !(sessionCount.valueAsNumber >= Number(sessionCount.min))) sessionCount.value = sessionCount.min;
+    if (counted) validateField(sessionCount);
+    showTotal();
   }
+  sessionCount.addEventListener("input", showTotal);
   function syncPackages() {
     const isDuo = service.value === duo.value;
     const ready = Boolean(service.value && selectedGame() && focus.value);

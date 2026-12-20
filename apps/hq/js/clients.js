@@ -21,7 +21,7 @@ Clients.setMyClientsOnly = function (on) {
 Clients.visibleClients = function ({ archived = false } = {}) {
   const roster = DB.clients.filter(c => clientIsArchived(c) === archived);
   if (!Clients.myClientsOnly || !Access.currentCoachId || (DB.coaches || []).length < 2) return roster;
-  return roster.filter(c => c.coachId === Access.currentCoachId);
+  return roster.filter(c => clientCoachIds(c).includes(Access.currentCoachId));
 };
 Clients.showArchived = false;
 Clients.rosterClients = () => Clients.visibleClients({ archived: Clients.showArchived });
@@ -55,6 +55,13 @@ Clients.ensureCode = function () {
   input.value = code;
 };
 
+Clients.coachSummary = function (client) {
+  const names = clientCoachIds(client).map(id => DB.coaches.find(coach => coach.id === id)?.name).filter(Boolean);
+  if (!names.length) return 'No coach assigned';
+  if (names.length === 1) return 'Coach · ' + UI.escape(names[0]);
+  return 'Coaches · ' + names.map((name, i) => UI.escape(name) + (i === 0 ? ' (primary)' : '')).join(', ');
+};
+
 Clients.cardHtml = function (c) {
   const isActive = c.id === DB.activeClientId;
   const archived = clientIsArchived(c);
@@ -78,6 +85,7 @@ Clients.cardHtml = function (c) {
         ${c.cm360 ? `<span class="tag">${UI.escape(c.cm360)} cm/360</span>` : ''}
         ${c.clientCode ? '<span class="tag accent">CLIENT APP</span>' : ''}
       </div>
+      <div class="muted" style="font-size:.78rem">${Clients.coachSummary(c)}</div>
       <div class="muted" style="font-size:.78rem">${pls} playlist${pls !== 1 ? 's' : ''} - ${vds} VOD${vds !== 1 ? 's' : ''}${clientStats ? ` - ${clientStats} client stat log${clientStats !== 1 ? 's' : ''}` : ''}</div>
       ${hasPkg ? `<div class="muted" style="font-size:.78rem">🎟 ${had} session${had !== 1 ? 's' : ''} had - <b style="color:${left ? 'var(--accent)' : 'var(--text-dim)'}">${left} left</b></div>` : ''}
       <div class="flex gap-sm mt-sm" onclick="event.stopPropagation()">
@@ -335,8 +343,26 @@ Clients.editHero = function (name, action) {
   document.getElementById('c-add-hero').focus();
 };
 
+Clients.pickedCoachIds = function () {
+  const checked = [...document.querySelectorAll('.client-coach-check:checked')].map(input => input.value);
+  const primary = document.getElementById('c-coachId').value;
+  return clientCoachIds({ coachId: checked.includes(primary) ? primary : '', coachIds: checked });
+};
+
+Clients.primaryCoachOptions = ids => DB.coaches.filter(coach => ids.includes(coach.id)).map(coach =>
+  `<option value="${UI.escape(coach.id)}" ${coach.id === ids[0] ? 'selected' : ''}>${UI.escape(coach.name)}</option>`
+).join('') || '<option value="">Unassigned</option>';
+
+Clients.updatePrimaryCoach = function () {
+  const ids = Clients.pickedCoachIds();
+  const select = document.getElementById('c-coachId');
+  select.innerHTML = Clients.primaryCoachOptions(ids);
+  select.disabled = ids.length < 2;
+};
+
 Clients.edit = function (id) {
   const c = id ? getClient(id) : null;
+  const coachIds = clientCoachIds(c || { coachId: Access.currentCoachId });
   Clients.editingGame = Clients.gameKey(c);
   Clients.draftRanks = { ...c?.savedRanks };
   if (Clients.draftRanks.Overwatch != null) {
@@ -350,9 +376,17 @@ Clients.edit = function (id) {
   UI.modal(`
     <div class="modal-head"><h2>${c ? 'Edit Client' : 'New Client'}</h2><button class="close-x" onclick="UI.closeModal()">&times;</button></div>
     <label class="field"><span>Name</span><input id="c-name" value="${f('name')}" placeholder="Player name / gamertag"></label>
+    <fieldset class="team-picker mb">
+      <legend>Assigned coaches</legend>
+      <div class="flex gap wrap">${DB.coaches.map(coach => `<label>
+        <input type="checkbox" class="client-coach-check" value="${UI.escape(coach.id)}" ${coachIds.includes(coach.id) ? 'checked' : ''} onchange="Clients.updatePrimaryCoach()">
+        <span>${UI.escape(coach.name)}</span>
+      </label>`).join('') || '<small>Add a coach profile to assign a coach.</small>'}</div>
+      <small>Sessions default to the primary coach. HQ counts package revenue under that coach.</small>
+    </fieldset>
     <div class="row">
-      <label class="field"><span>Assigned coach</span>
-        <select id="c-coachId">${(DB.coaches || []).map(coach => `<option value="${coach.id}" ${coach.id === (c && c.coachId || Access.currentCoachId) ? 'selected' : ''}>${UI.escape(coach.name)}</option>`).join('')}</select>
+      <label class="field"><span>Primary coach</span>
+        <select id="c-coachId" ${coachIds.length < 2 ? 'disabled' : ''}>${Clients.primaryCoachOptions(coachIds)}</select>
       </label>
       <label class="field"><span>Game</span>
         <select id="c-game" onchange="Clients.changeGame(this.value)">
@@ -415,8 +449,9 @@ Clients.save = function (id) {
   if (!name) { UI.toast('Name is required.', 'bad'); return; }
   const discord = get('discord');
   const discordIdMatch = /^(?:<@!?)?(\d{17,20})>?$/.exec(discord);
+  const coachIds = Clients.pickedCoachIds();
   const data = {
-    coachId: get('coachId') || Access.currentCoachId,
+    coachIds, coachId: coachIds[0] || '', updatedAt: new Date().toISOString(),
     name, game: get('game'), rank: get('rank'), team: get('team'), priority: +get('priority') || 0,
     discord, discordId: Clients.pendingDiscordId || (discordIdMatch && discordIdMatch[1]) || '',
     avatar: UI.safeAvatar(Clients.pendingAvatar), webhook: get('webhook'), calLink: get('calLink'),
@@ -599,7 +634,8 @@ UI.renderers.dashboard = function (el) {
     ${archived ? `<div class="card mb" style="border-color:var(--warn)"><div class="flex between center gap"><div><b>Archived client</b><div class="muted" style="font-size:.8rem">All historical stats and records are preserved. Restore this client to return them to active rosters and pickers.</div></div><button class="btn btn-primary" onclick="Clients.restore('${c.id}')">Restore client</button></div></div>` : ''}
     <div class="page-head">
       <div class="client-profile-head">${Clients.avatarHtml(c, 'client-avatar')}<div><h1>${UI.escape(c.name)}</h1>
-        <div class="sub">${[c.game, c.rank, c.cm360 && c.cm360 + ' cm/360', c.discord && '💬 ' + c.discord].filter(Boolean).map(UI.escape).join(' - ') || 'No profile details'}</div></div>
+        <div class="sub">${[c.game, c.rank, c.cm360 && c.cm360 + ' cm/360', c.discord && '💬 ' + c.discord].filter(Boolean).map(UI.escape).join(' - ') || 'No profile details'}</div>
+        <div class="sub">${Clients.coachSummary(c)}</div></div>
       </div>
       <div class="flex gap-sm">
         ${!archived && typeof Cal !== 'undefined' && Cal.configured(c) ? `<button class="btn" onclick="Cal.embedModal('${c.id}')" title="Open this client's Cal.com booking page">📅 Booking</button>` : ''}
@@ -663,9 +699,10 @@ UI.renderers.dashboard = function (el) {
         ${(c.sessionRequests || []).length ? (c.sessionRequests || []).slice().sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || '')).map(r => `
           <div class="flex between center" style="padding:.4rem 0;border-bottom:1px solid var(--border-soft)">
             <div><b>${r.status === 'open' ? 'Open' : r.status === 'scheduled' ? 'Scheduled' : 'Dismissed'}</b>
+              <div>${UI.escape(Business.requestLabel(r))}</div>
               <span class="muted" style="font-size:.78rem">- ${UI.fmtDate(r.createdAt)}${r.preferredTimes ? ' - ' + UI.escape(r.preferredTimes) : ''}</span>
               ${r.message ? `<div class="muted" style="font-size:.78rem">${UI.escape(r.message)}</div>` : ''}</div>
-            ${r.status === 'open' ? `<div class="flex gap-sm"><button class="btn btn-xs btn-primary" onclick="Today.sessionRequestSchedule('${c.id}','${r.id}')">Schedule</button><button class="btn btn-xs btn-ghost" onclick="Today.sessionRequestResolve('${c.id}','${r.id}','dismissed')">Dismiss</button></div>` : ''}
+            ${r.status === 'open' ? `<div class="flex gap-sm">${Business.requestReady(r) ? `<button class="btn btn-xs btn-primary" onclick="Today.sessionRequestSchedule('${c.id}','${r.id}')">Schedule</button>` : ''}<button class="btn btn-xs btn-ghost" onclick="Today.sessionRequestResolve('${c.id}','${r.id}','dismissed')">Dismiss</button></div>` : ''}
           </div>`).join('') : '<div class="muted" style="font-size:.82rem">No session requests yet.</div>'}
       </div>
 

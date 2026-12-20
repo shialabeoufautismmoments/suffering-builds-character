@@ -892,16 +892,31 @@ coach's Cal.com calendar. If the coach has no calendar link, the player is told
 the coach will message them on Discord.
 
 - **What can be booked:** individual and duo sessions whose price is written
-  exactly like `$20 USD`, `$25 USD/Session` or
-  `$25 USD/Session (2 Session Minimum)`. Any other price stays a request, so
-  changing a price in the owner panel changes what Stripe charges.
+  exactly like `$20 USD/Session`, `$25 USD/Session (2 Session Minimum)` or
+  `$100 USD`. Any other price stays a request, so changing a price in the owner
+  panel changes what Stripe charges.
+- **Several sessions at once:** with a `/Session` price, the player chooses 1 to
+  52 sessions on the form, or starts at the package minimum, and can still change
+  the number on Stripe's page. A flat price such as `$100 USD` is sold once, which
+  suits a fixed package. A coach can change the number in **Leads → Open** until
+  the player pays. The booking link then opens a new checkout.
+- **Clients buying more:** the client app's **Sessions** page sells the same
+  packages at the same prices for the client's game. A coach who isn't accepting
+  new clients is still offered to their own clients. Once Stripe confirms the
+  payment, the sessions appear in the client's packages, the request shows in
+  **Coach HQ → Today** to schedule, and the private Discord channel gets a
+  message. Coaches can correct the session total. The price and payment status
+  come only from Stripe.
 - **Teams:** the Pro and Elite buttons are Stripe Payment Links. Paste a new one
   into **Team Coaching → CTA URL** to change it.
 - **Custom quotes:** send an invoice from the Stripe Dashboard.
 - **Status:** `/api/stripe-webhook` keeps the paid, refunded or disputed status
   on the lead in Coach HQ and posts to the private Discord channel. Coach HQ
   can't mark a website payment as paid.
-- **Refunds:** refund in the Stripe Dashboard. Coach HQ updates itself.
+- **Refunds:** refund in the Stripe Dashboard. Coach HQ updates itself. A full
+  refund of a client app purchase removes its unused sessions. After a partial
+  refund, edit the package to set the new session total. A lead that was already
+  converted keeps its copied package, so edit that one by hand.
 
 Setup: in Netlify's environment variables, add `STRIPE_SECRET_KEY` and
 `STRIPE_WEBHOOK_SECRET` with Functions access, then redeploy. Use sandbox values
@@ -920,6 +935,22 @@ Send these events to `/api/stripe-webhook`: `checkout.session.completed`,
 Tax is off. After registering for sales tax and adding the registration in
 Stripe, set `STRIPE_AUTOMATIC_TAX=true` and turn on automatic tax on the team
 Payment Links. Prices are set to have tax added on top.
+
+### Assigning coaches to a client
+
+**Coach HQ → Clients → Edit** lets you tick every coach who works with a client
+and choose the **primary coach**.
+
+- Each assigned coach sees the client under **My clients only** and on their own
+  profile. The client app lists all of them.
+- New sessions and their Discord reminders default to the primary coach. Change
+  **Session coach** to schedule one with someone else.
+- Package revenue counts once, under the primary coach. A logged session counts
+  for the coach who logged it.
+- Removing a coach profile keeps the client with their other coaches.
+
+Clients store the list in `coachIds`, with the primary coach first and also in
+`coachId`. Older clients that only have `coachId` work unchanged.
 
 ### Discord booking alerts
 
@@ -1137,7 +1168,7 @@ are accepted as command inputs but are never echoed by the bot's response.
    should allow direct messages from the bot.
 
    Under **Business → Finance → Schedule**, set a time and check **Session
-   coach**. By default the session follows the client's assigned coach. Pick
+   coach**. By default the session follows the client's primary coach. Pick
    another coach for that session or a new weekly series when needed. The
    selected coach needs a linked ID to receive DMs. Completed, cancelled,
    and archived-client sessions are skipped.

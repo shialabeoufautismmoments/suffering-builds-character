@@ -93,7 +93,7 @@
         <div>
           <div class="coaching-intake-kicker">BOOK NOW</div>
           <h2>Book your coaching</h2>
-          <p>Pick your session, pay online, then set a time with your coach. If a session has no listed price, send a request and we’ll reply on Discord <span data-response-time>within 2 business days</span>.</p>
+          <p>Pick your coaching and how many sessions you want, pay online, then set a time with your coach. If a session has no listed price, send a request and we’ll reply on Discord <span data-response-time>within 2 business days</span>.</p>
         </div>
         <div class="coaching-intake-step"><span id="coaching-step-number">1 / 2</span><small id="coaching-step-label">Your session</small></div>
       </div>
@@ -156,6 +156,12 @@
               <select name="packageId" id="package-picker" required disabled aria-describedby="package-price error-packageId"></select>
               <div id="package-price" aria-live="polite"></div>
               <small class="field-error" id="error-packageId"></small>
+            </div>
+            <div class="coaching-intake-wide" id="session-count-field" hidden>
+              <label for="coaching-session-count"><span>Number of sessions</span></label>
+              <input id="coaching-session-count" type="number" name="sessionCount" min="1" max="52" step="1" value="1" inputmode="numeric" aria-describedby="session-count-total error-sessionCount" required disabled />
+              <div id="session-count-total" aria-live="polite"></div>
+              <small class="field-error" id="error-sessionCount"></small>
             </div>
           </div>
           <div class="coaching-intake-submit coaching-intake-submit-end"><button class="hero-button" id="coaching-intake-next" type="button">Continue</button></div>

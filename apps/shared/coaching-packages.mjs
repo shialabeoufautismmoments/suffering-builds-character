@@ -62,6 +62,13 @@ export function oneTimeCharge({ service, price }) {
   return unitAmount >= 100 && minimum >= 1 ? { unitAmount, minimum, perSession: Boolean(match[3]) } : null;
 }
 
+// Whether a player chooses a number of sessions. A flat price, a monthly plan and a team package don't count them.
+export function countsSessions({ service, price }) {
+  if (!["Individual coaching", "Coaching duo"].includes(service)) return false;
+  const charge = oneTimeCharge({ service, price });
+  return !charge || charge.perSession;
+}
+
 export function matchingPackages(catalog, { service, game, coachingFocus, preferredCoachId, availableCoachIds }) {
   const choices = [];
   for (const item of catalog) {

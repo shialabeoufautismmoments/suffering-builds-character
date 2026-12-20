@@ -1,4 +1,5 @@
 import { oneTimeCharge } from "../../apps/shared/coaching-packages.mjs";
+import { MAX_SESSIONS, parseSessionCount } from "../../apps/shared/session-count.mjs";
 import { MONEY_RECEIVED } from "./coaching-leads.mjs";
 import { env } from "./env.mjs";
 
@@ -15,8 +16,15 @@ function keyFitsSite() {
 export const paymentsEnabled = () => Boolean(env("STRIPE_SECRET_KEY") && env("STRIPE_WEBHOOK_SECRET")) && keyFitsSite();
 export const livePayments = () => paymentsEnabled() && liveKey();
 
+// How many sessions to charge for. A flat price such as "$20 USD" is always sold once.
+export const chargedSessions = ({ minimum, perSession }, count) =>
+  perSession ? Math.min(MAX_SESSIONS, Math.max(minimum, parseSessionCount(count) || 1)) : 1;
+
 // The price the player agreed to, not today's price list.
-export const leadCharge = lead => oneTimeCharge({ service: lead.service, price: lead.packagePrice });
+export function leadCharge(lead) {
+  const charge = oneTimeCharge({ service: lead.service, price: lead.packagePrice });
+  return charge && { ...charge, sessions: chargedSessions(charge, lead.sessionCount) };
+}
 
 export const canPayOnline = lead => paymentsEnabled()
   && !["Closed", "Archived"].includes(lead.status)

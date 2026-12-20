@@ -1,19 +1,16 @@
 import { COACHING_FOCUSES, canPreferCoach, coachSupportsFocus } from "../../apps/shared/coaching-focus.mjs";
+import { countsSessions, matchingPackages, oneTimeCharge } from "../../apps/shared/coaching-packages.mjs";
+import { countLabel, parseSessionCount } from "../../apps/shared/session-count.mjs";
 import { readCoachBookingUrl } from "../lib/cal-bookings.mjs";
 import { postToCoachingChannel } from "../lib/coaching-channel.mjs";
+import { catalog } from "../lib/coaching-catalog.mjs";
 import { createCoachingLead } from "../lib/coaching-leads.mjs";
 import { readOpenings } from "../lib/coaching-openings.mjs";
 import { env } from "../lib/env.mjs";
 import { canPayOnline, bookingPath } from "../lib/lead-payments.mjs";
+import { acceptedPolicies } from "../lib/policies.mjs";
 import { recordSiteEvent } from "../lib/site-analytics.mjs";
 
-import { coachingPackages, matchingPackages, oneTimeCharge } from "../../apps/shared/coaching-packages.mjs";
-import guide from "../../data/coaching-guide.json" with { type: "json" };
-import individual from "../../data/testimonials.json" with { type: "json" };
-import team from "../../data/team-coaching.json" with { type: "json" };
-import roster from "../../data/players.json" with { type: "json" };
-
-const catalog = coachingPackages(guide, individual, team, roster);
 const json = (body, status = 200) =>
   Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
@@ -83,6 +80,7 @@ export default async (request) => {
   // Applications from older versions of the form may omit the focus.
   const { game, service, coachingFocus } = application;
   let priced = false;
+  let selected = { service };
   if (coachingFocus !== undefined && !COACHING_FOCUSES.includes(coachingFocus)) {
     return json({ error: "Choose mechanics, gamesense or both." }, 400);
   }
@@ -129,6 +127,15 @@ export default async (request) => {
       ? item.name + " · " + matching.map(coach => coach.name).join(" / ") : item.name;
     application.packagePrice = item.price;
     priced = Boolean(oneTimeCharge(item));
+    selected = { service, price: item.price };
+  }
+  const counted = countsSessions(selected);
+  if (counted) {
+    const { minimum = 1 } = oneTimeCharge(selected) || {};
+    // Forms loaded before this field existed start at the package minimum.
+    application.sessionCount = input.sessionCount === undefined ? minimum : parseSessionCount(input.sessionCount);
+    if (!application.sessionCount) return json({ error: "Choose a whole number of sessions from 1 to 52." }, 400);
+    if (application.sessionCount < minimum) return json({ error: `This package starts at ${countLabel(minimum)}.` }, 400);
   }
   if (!application.goals && !priced) {
     return json({ error: "Tell us what you want to improve so we can give you a price." }, 400);
@@ -139,12 +146,7 @@ export default async (request) => {
     lead = await createCoachingLead({
       ...application,
       source: "website",
-      acceptedPolicies: {
-        privacy: "2026-12-19",
-        terms: "2026-12-19",
-        cancellation: "2026-12-19",
-        acceptedAt: new Date().toISOString(),
-      },
+      acceptedPolicies: acceptedPolicies(),
     });
   } catch (error) {
     console.error("Could not save coaching application:", error);
@@ -174,6 +176,7 @@ export default async (request) => {
     ...(coachingFocus ? [{ name: "Coaching focus", value: coachingFocus === "Both" ? "Mechanics and gamesense" : coachingFocus, inline: true }] : []),
     { name: "Coaching format", value: application.service, inline: true },
     ...(application.packageName ? [{ name: "Package", value: application.packageName + " · " + application.packagePrice, inline: false }] : []),
+    ...(counted ? [{ name: "Sessions", value: String(application.sessionCount), inline: true }] : []),
     ...(application.preferredCoachName ? [{ name: "Preferred coach", value: application.preferredCoachName, inline: true }] : []),
   ];
   if (application.availability) fields.push({ name: "Availability", value: application.availability, inline: false });
