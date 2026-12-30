@@ -421,6 +421,7 @@ collections:
               - { label: "Player Name", name: "playerName", widget: "string" }
               - { label: "Photo", name: "photo", widget: "image", required: false, hint: "Optional portrait/avatar. Falls back to initials if left blank." }
               - { label: "Summary", name: "summary", widget: "string", required: false, hint: "Short teaser shown on the index page (e.g. \"Diamond 2 to Masters in 6 weeks\")." }
+              - { label: "Homepage Text", name: "homeText", widget: "text", required: false, hint: "Optional sentence or two under the results table on the homepage of the Clan Page look. The standard look doesn't show it." }
               - { label: "Game", name: "game", widget: "string", required: false, hint: "Used as a Results Library filter, e.g. Overwatch or Valorant." }
               - { label: "Starting Point", name: "startingPoint", widget: "string", required: false, hint: "e.g. Diamond 2 or inconsistent tracking." }
               - { label: "Result", name: "result", widget: "string", required: false, hint: "e.g. Masters 4 or improved reactive tracking." }
@@ -553,7 +554,7 @@ collections:
         fields:
           - { label: "Site Name", name: "siteName", widget: "string" }
           - { label: "Tagline", name: "tagline", widget: "string" }
-          - { label: "Custom Logo", name: "logo", widget: "image", required: false, hint: "Optional. Leave blank to keep the default mascot logo." }
+          - { label: "Custom Logo", name: "logo", widget: "image", required: false, hint: "Optional. Leave blank to keep the default mascot logo. The Clan Page look always uses its pixel-art logo." }
           - { label: "Primary Accent Color", name: "accentColor", widget: "color" }
           - { label: "Glow/Highlight Accent Color", name: "accentBright", widget: "color" }
           - { label: "Footer Note", name: "footerText", widget: "string", required: false, hint: "Optional extra line shown in the footer." }
@@ -563,7 +564,7 @@ collections:
             name: "navigation"
             widget: "list"
             summary: "{{fields.label}}"
-            hint: "Controls the nav bar: order, labels, visibility, AND grouping into hover dropdowns (see Parent Group(s) below). The built-in entries (home/roster/news/staff/about/partners/how-it-works/coaching-guide/wiki/vod-reviews/threads/roadmap/coaching/spotlights/team-coaching/reading/information/client-login) must keep their exact ID and Path unchanged or their Enabled toggle stops working correctly — but you can reorder them, relabel them, or uncheck Enabled to take that whole section offline (not just hide the menu link). You can also add a brand-new entry for an external link (e.g. Discord) — give it any unique ID and put the full URL in Path."
+            hint: "Controls the nav bar: order, labels, visibility, AND grouping into hover dropdowns (see Parent Group(s) below). The built-in entries (home/roster/news/staff/about/partners/how-it-works/coaching-guide/wiki/vod-reviews/threads/roadmap/coaching/spotlights/team-coaching/reading/information/client-login) must keep their exact ID and Path unchanged or their Enabled toggle stops working correctly — but you can reorder them, relabel them, or uncheck Enabled to take that whole section offline (not just hide the menu link). The Clan Page look uses the same names, links and Enabled boxes, in its own order. You can also add a brand-new entry for an external link (e.g. Discord) — give it any unique ID and put the full URL in Path."
             fields:
               - { label: "ID", name: "id", widget: "string", hint: "Built-ins: home / roster / news / staff / about / partners / how-it-works / coaching-guide / wiki / vod-reviews / threads / roadmap / coaching / spotlights / team-coaching / reading / information / client-login. Anything else = a custom link, unrelated to any real page." }
               - { label: "Label", name: "label", widget: "string" }

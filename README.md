@@ -39,12 +39,58 @@ password-protected owner panel for editing player profiles.
 - `data/pages.json` — owner-created custom pages as `{ "pages": [...] }`
 - `data/site.json` — site-wide branding/theme, nav menu, and per-page headings, applied at runtime by `js/site.js`
 - `js/home.js` / `js/roster.js` / `js/player.js` / `js/news.js` / `js/staff.js` / `js/about.js` / `js/partners.js` / `js/how-it-works.js` / `js/wiki.js` / `js/wiki-entry.js` / `js/vod-reviews.js` / `js/threads.js` / `js/thread.js` / `js/roadmap.js` / `js/coaching.js` / `js/player-spotlights.js` / `js/player-spotlight.js` / `js/team-coaching.js` / `js/reading.js` / `js/notes.js` / `js/page.js` — fetch the matching JSON file and render it, shouldn't need to touch these for content updates
+- `js/look.js` — opens the look the visitor picked and handles the switch between them. See "The two looks" below
+- `js/booking-form.js` — the homepage booking form, shared by both looks
 - `js/site.js` — reads `data/site.json` and `data/pages.json` on every page and applies site name, tagline, logo, accent colors, page heading/intro, footer extras, builds the nav menu, and wires up the header search
 - `js/auth.js` — wires up the "Owner Login" link and Netlify Identity
 - `css/style.css` — theme (dark, blood-red accents, matches the mascot logo)
 - `assets/logo.svg` — the mascot logo, recreated as SVG so it stays crisp at any size
 - `admin/` — the owner panel (Decap CMS). This is what makes editing possible without touching code.
 - `sitemap.xml` / `robots.txt` — lists the 16 top-level section pages for search engines. Static, hand-maintained — see "Search & discoverability" below.
+
+## The two looks
+
+The site comes in two looks. Visitors switch with the button in the header, and
+their browser remembers which one they picked.
+
+- **Standard** — the pages in the main folder. Everyone sees this one until they
+  pick.
+- **Clan Page** — the same pages as an early-2000s clan site, in `clan/`. Its
+  stylesheet is `clan/css/style.css`, its scripts are in `clan/js/`, and its pixel
+  art is in `assets/pixel/`.
+
+`js/look.js` runs first on every page of both. It opens the look the visitor
+picked and handles the button. A link can pick a look too:
+`https://sbchone.com/?look=clan` or `?look=standard`. To change which look people
+see first, change `FIRST` at the top of that file.
+
+**Shared by both looks, so a change reaches both:** everything in `data/` (so
+everything in the owner panel), the booking form's code (`js/booking-form.js`),
+the text of the three policy pages (the Clan Page look reads it from `privacy.html`,
+`terms.html` and `refund-policy.html`), and `apps/shared/`. The client app uses
+`apps/client/clan.css` in place of `styles.css` for anyone who picked the Clan Page
+look on the website.
+
+**In both places, so change both:** anything typed straight into a page's HTML, such
+as the booking form's labels, and the scripts that draw each page. A new page needs
+a file in the main folder and one with the same name in `clan/`. `npm run check`
+fails if a page is missing from either look, or if the two booking forms ask for
+different things.
+
+**Different on purpose:** the Clan Page look has its own menu order (`arrangeMenu` in
+`clan/js/site.js`), always uses its pixel logo, and doesn't use the accent colors.
+Search engines are told to skip it, so they only list the standard pages.
+
+### Rooms and booths
+
+In the Clan Page look, every page has a pixel-art room at the top and everyone on
+the roster has a booth. The files are in `assets/pixel/`: 140 × 128 pixels each,
+shown at twice that size.
+
+Someone new gets the spare booth (`booth-spare.png`) until theirs is drawn. To add
+one, save it as `assets/pixel/booth-<player id>.png` and add the ID to the `BOOTHS`
+list in `clan/js/ui.js`. Profile photos from the owner panel show on each person's
+own page.
 
 ## How the owner login works
 

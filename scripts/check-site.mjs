@@ -64,14 +64,41 @@ const terms = await readFile(path.join(root, "terms.html"), "utf8");
 assert(privacy.includes("does not set tracking cookies") && privacy.includes("referral code"), "Privacy policy must explain anonymous analytics and referral attribution.");
 assert(terms.includes("Referral rewards") && terms.includes("genuine new clients"), "Referral eligibility terms are missing.");
 
-const homepage = await readFile(path.join(root, "index.html"), "utf8");
-const homepageIds = [...homepage.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
-unique(homepageIds, "homepage id");
-for (const match of homepage.matchAll(/\baria-describedby="([^"]+)"/g)) {
-  for (const id of match[1].split(/\s+/)) assert(homepageIds.includes(id), `Homepage aria-describedby points to missing #${id}.`);
+const bookingForms = [];
+for (const file of ["index.html", "clan/index.html"]) {
+  const homepage = await readFile(path.join(root, file), "utf8");
+  const homepageIds = [...homepage.matchAll(/\bid="([^"]+)"/g)].map(match => match[1]);
+  unique(homepageIds, `${file} id`);
+  for (const match of homepage.matchAll(/\baria-describedby="([^"]+)"/g)) {
+    for (const id of match[1].split(/\s+/)) assert(homepageIds.includes(id), `${file}: aria-describedby points to missing #${id}.`);
+  }
+  assert(homepage.includes('name="consent"') && homepage.includes('href="privacy.html"'), `${file}: the coaching form must include policy consent.`);
+  assert((homepage.match(/data-coaching-step=/g) || []).length === 2, `${file}: the coaching application must have two steps.`);
+  // Every field with its rules, and every choice with its value, whatever the wording around them.
+  const start = homepage.indexOf('id="coaching-intake-form"');
+  const form = homepage.slice(start, homepage.indexOf("</form>", start));
+  bookingForms.push([...form.matchAll(/<(?:input|select|textarea|option)\b[^>]*>/g)].map(([tag]) =>
+    [...tag.matchAll(/\s((?:name|value|type|maxlength|min|max|pattern|required|disabled)(?:="[^"]*")?)(?=[\s/>])/g)].map(match => match[1]).sort().join(" ")).join("\n"));
 }
-assert(homepage.includes('name="consent"') && homepage.includes('href="privacy.html"'), "The coaching form must include policy consent.");
-assert((homepage.match(/data-coaching-step=/g) || []).length === 2, "The coaching application must have two steps.");
+assert(bookingForms[0] === bookingForms[1], "The two looks' booking forms must ask for the same things. Make the same change in index.html and clan/index.html.");
+
+// The standard pages and the same pages in clan/. js/look.js switches between them.
+const pagesIn = async folder => (await readdir(path.join(root, folder))).filter(name => name.endsWith(".html"));
+const [standardPages, clanPages] = [await pagesIn("."), await pagesIn("clan")];
+for (const name of new Set([...standardPages, ...clanPages])) {
+  if (!standardPages.includes(name) || !clanPages.includes(name)) {
+    errors.push(`${name} is missing from the ${standardPages.includes(name) ? "Clan Page" : "standard"} look.`);
+    continue;
+  }
+  const standard = await readFile(path.join(root, name), "utf8");
+  const clan = await readFile(path.join(root, "clan", name), "utf8");
+  assert(standard.includes('<script src="js/look.js"') && standard.includes(`class="look" href="clan/${name}?look=clan"`), `${name} can't switch to the Clan Page look.`);
+  assert(clan.includes('<script src="../js/look.js" data-look="clan"') && clan.includes(`class="look" href="../${name}?look=standard"`), `clan/${name} can't switch to the standard look.`);
+}
+for (const file of ["privacy.html", "terms.html", "refund-policy.html"]) {
+  const html = await readFile(path.join(root, file), "utf8");
+  assert(html.includes('class="legal-content"') && html.includes('class="page-intro"'), `clan/js/policy.js can't find the text in ${file}.`);
+}
 
 const embedText = "HONE your skills. Suffering Builds Character.";
 const htmlFiles = (await filesUnder(root)).filter(file => file.endsWith(".html"));

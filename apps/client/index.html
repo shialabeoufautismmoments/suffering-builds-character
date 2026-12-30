@@ -8,6 +8,16 @@
   <meta property="og:description" content="HONE your skills. Suffering Builds Character." />
   <meta name="twitter:description" content="HONE your skills. Suffering Builds Character." />
   <link rel="stylesheet" href="styles.css">
+  <script>
+    // Follows the look picked on the website (js/look.js). The Clan Page look has its own stylesheet.
+    try {
+      if (localStorage.getItem('hone-look') === 'clan') {
+        document.documentElement.dataset.look = 'clan';
+        document.querySelector('[href="styles.css"]').disabled = true;
+        document.write('<link rel="stylesheet" href="clan.css">');
+      }
+    } catch (error) {}
+  </script>
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#0d1117">
   <link rel="icon" type="image/svg+xml" href="icon.svg">

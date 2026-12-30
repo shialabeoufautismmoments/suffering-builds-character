@@ -1,7 +1,7 @@
 // Precaches the app shell so the client app opens and runs offline; the
 // offline change-queue in app.js then holds any edits until the connection
 // returns. Bump CACHE to force clients onto a new shell after a deploy.
-const CACHE = 'coachsbc-client-v15';
+const CACHE = 'coachsbc-client-v16';
 const SHELL = [
   './',
   './index.html',
@@ -12,7 +12,14 @@ const SHELL = [
   './web-client-api.js',
   './styles.css',
   './manifest.webmanifest',
-  './icon.svg'
+  './icon.svg',
+  // The Clan Page look
+  './clan.css',
+  '../../assets/fonts/silkscreen-400.woff2',
+  '../../assets/fonts/silkscreen-700.woff2',
+  '../../assets/pixel/logo.png',
+  '../../assets/pixel/room-login.png',
+  '../../assets/pixel/tile.png'
 ];
 
 self.addEventListener('install', event => {

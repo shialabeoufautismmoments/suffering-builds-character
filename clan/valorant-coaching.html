@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="../js/look.js" data-look="clan"></script>
+  <meta name="robots" content="noindex" />
+  <title>Valorant Mechanics Coaching | HONE</title>
+  <meta name="description" content="HONE your skills. Suffering Builds Character." />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Suffering Builds Character" />
+  <meta property="og:title" content="Valorant Mechanics Coaching | HONE" />
+  <meta property="og:description" content="HONE your skills. Suffering Builds Character." />
+  <meta property="og:image" content="https://sbchone.com/assets/pixel/share.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Valorant Mechanics Coaching | HONE" />
+  <meta name="twitter:description" content="HONE your skills. Suffering Builds Character." />
+  <meta name="twitter:image" content="https://sbchone.com/assets/pixel/share.png" />
+  <meta name="theme-color" content="#18212c" />
+  <link rel="icon" type="image/png" href="../assets/pixel/favicon.png" />
+  <link rel="preload" href="../assets/fonts/silkscreen-400.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body data-game="Valorant" data-parent="index.html#games">
+<a class="skip" href="#main">Skip to the page</a>
+<div class="site">
+  <nav class="strip" aria-label="Look">Look <a class="look" href="../valorant-coaching.html?look=standard" title="Switch to the standard look"><span>Standard</span><span class="on">Clan Page</span></a></nav>
+  <header class="top game-mast" data-art="valorant">
+    <div class="top-copy">
+      <a class="lockup" href="index.html">
+        <img src="../assets/pixel/logo.png" alt="" width="84" height="84" />
+        <span><span class="lockup-name" data-site-name>Hone</span><span class="lockup-line">Suffering builds character</span></span>
+      </a>
+      <h1>Valorant coaching</h1>
+      <p class="intro">Work on crosshair placement, stopping before you shoot and landing your first burst.</p>
+      <div class="hero-actions">
+        <a data-apply class="hero-button" id="game-apply" href="index.html?game=Valorant&amp;focus=mechanics#coaching-intake">Book mechanics</a>
+        <a class="hero-button hero-button-secondary" href="coaching-guide.html">Compare options</a>
+      </div>
+    </div>
+    <img class="room" src="../assets/pixel/room-valorant.png" alt="" width="280" height="256" />
+  </header>
+  <div class="bar">
+    <nav class="site-nav" id="site-nav" aria-label="Main"></nav>
+    <button class="search-toggle" id="search-toggle" type="button" aria-label="Search the site" aria-expanded="false" aria-controls="search-panel"><img class="icon" src="../assets/pixel/i-search.png" alt="" width="32" height="32" /></button>
+    <div class="search-panel" id="search-panel" hidden>
+      <input type="search" id="search-input" class="search-input" aria-label="Search" placeholder="Coaching, wiki, results, news" autocomplete="off" />
+      <div class="search-results" id="search-results" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <div class="cols">
+    <main id="main">
+      <div class="game-detail">
+        <div>
+          <section class="box game-review">
+            <h2 class="box-title">What we’ll review</h2>
+            <div class="box-body">
+              <article class="focus-row"><h3>Crosshair placement</h3><p>Pause as you round a corner. Check your crosshair height and how far you have to move it to reach the opponent’s head.</p></article>
+              <article class="focus-row"><h3>Movement and shot timing</h3><p>Break down a lost duel frame by frame. Check when you stopped moving and where your first bullet landed.</p></article>
+              <article class="focus-row"><h3>Burst control</h3><p>Watch your second burst after a miss. Check whether you gave the rifle time to reset and brought your crosshair back to head height.</p></article>
+            </div>
+          </section>
+          <section class="box">
+            <h2 class="box-title">Sessions for Valorant</h2>
+            <div id="game-sessions"></div>
+          </section>
+          <section class="box practice">
+            <h2 class="box-title">Try this in your next review</h2>
+            <div class="box-body"><p>Review your first duel in five rounds. Pause as the opponent appears and note how often you need to adjust your crosshair up or down to reach head height.</p></div>
+          </section>
+          <section class="box game-results" id="game-results" hidden>
+            <h2 class="box-title">Player results</h2>
+            <ul class="rows"></ul>
+          </section>
+        </div>
+        <section class="box open-panel">
+          <h2 class="box-title">Coach availability</h2>
+          <div class="box-body">
+            <p class="opening" data-availability="Valorant" aria-live="polite">Ask about availability</p>
+            <ul class="plain" id="available-coaches"></ul>
+            <p class="follow-up">Book a session, then set a time with your coach. If you need something without a listed price, send a request and we’ll reply on Discord <span data-response-time>within 2 business days</span>.</p>
+            <h3>What to bring</h3>
+            <p>Your agents, current rank and a duel where your first shots missed. A recording from your point of view is helpful.</p>
+            <a data-apply class="hero-button" href="index.html?game=Valorant#coaching-intake">Book a session</a>
+          </div>
+        </section>
+      </div>
+    </main>
+    <aside class="side" id="side" aria-label="More from Hone"></aside>
+  </div>
+
+  <footer class="foot">
+    <nav class="foot-map" id="footer-map" aria-label="All pages"></nav>
+    <div class="foot-row">
+      <p><span data-site-name>Hone</span>, since August 11, 2023. Best viewed at 1024 x 768 and 240 Hz. <span id="footer-note"></span></p>
+      <p class="foot-links"><span id="footer-extra"></span> <a href="privacy.html">Privacy</a> <a href="terms.html">Terms</a> <a href="refund-policy.html">Cancellation and refunds</a> <a href="/admin/" id="owner-login">Owner login</a></p>
+    </div>
+  </footer>
+</div>
+
+  <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="js/site.js"></script>
+  <script type="module" src="js/coaching-pages.js"></script>
+  <script type="module" src="js/side.js"></script>
+</body>
+</html>

@@ -36,6 +36,13 @@ body.hone {
 .hone .site-nav { align-items: center; }
 .hone .site-nav .nav-top-link { color: #dddde0; font-size: .8rem; letter-spacing: .045em; }
 .hone .site-nav .nav-top-link:hover, .hone .site-nav .active { color: var(--accent-bright); }
+/* Switches to the Clan Page look in /clan/. js/look.js does the switching. */
+.look { flex: none; display: flex; margin-left: 12px; padding: 1px; border: 1px solid var(--border); border-radius: 5px; }
+.look span { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 3px; }
+.look .on { background: #2b2c31; }
+.hone .site-header .look img { width: 24px; height: 24px; }
+.hone .site-header .look [src$="clan.png"] { width: 28px; height: 28px; image-rendering: pixelated; }
+.look:hover { border-color: var(--accent-bright); }
 .hone .search-toggle { margin-left: 10px; padding: 10px; color: var(--text); border: 0; }
 .hone .nav-dropdown-inner { background: #191a1e; }
 .hone .nav-dropdown a { text-transform: none; font-size: .92rem; letter-spacing: 0; }
@@ -247,6 +254,7 @@ body.hone {
 @media (max-width: 720px) {
   .coaching-focus-grid { grid-template-columns: 1fr; }
   .hone .site-header { min-height: 62px; }
+  .look { margin-left: 0; }
   .hone .site-nav.open { overflow-y: auto; max-height: 72vh; }
   .hone .site-nav .nav-top-link { font-size: .9rem; }
   .hone .site-nav { gap: 0; }
@@ -400,4 +408,7 @@ body.hone {
   .interior .results-grid, .interior .pricing-grid, .interior .testimonial-grid { grid-template-columns: minmax(0,1fr); }
   .interior .hero-button { white-space: normal; max-width: 100%; text-align: center; }
   .interior .step-body, .interior .staff-card-header > *, .interior .player-detail-header > * { min-width: 0; }
+}
+@media (max-width: 359px) {
+  .look .on { display: none; }
 }

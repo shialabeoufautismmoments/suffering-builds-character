@@ -28,7 +28,8 @@
       "photo": "https://cdn.discordapp.com/avatars/1200154824772157553/ee3a6303b077212f8c9ce8727a232d44.png?size=4096",
       "game": "Overwatch",
       "publishedDate": "2026-07-28",
-      "result": "Champion 5"
+      "result": "Champion 5",
+      "homeText": "Beleo came in as a Soldier one-trick. He also plays Cassidy, Widowmaker and Sojourn now."
     },
     {
       "timeframe": "12 days",
@@ -53,7 +54,8 @@
       "photo": "https://cdn.discordapp.com/avatars/387729768025554993/92922b25ac30bf58bb0b016b793e31ab.png?size=4096",
       "game": "Overwatch",
       "publishedDate": "2026-09-04",
-      "result": "Grandmaster 5"
+      "result": "Grandmaster 5",
+      "homeText": "Hosoi23 did four sessions, two on gamesense with EOO and two on mechanics with psev. Before that he’d play too far back to do any damage, then hold W and die. “I’ve never hit so many headshots,” he says now."
     }
   ]
 }

@@ -10,3 +10,21 @@
   [headers.values]
     X-Frame-Options = "DENY"
     X-Content-Type-Options = "nosniff"
+
+# The Clan Page look in /clan/ shares the site's uploads and apps, so a path written
+# for the main pages (such as assets/uploads/photo.png) works there too.
+[[redirects]]
+  from = "/clan/assets/*"
+  to = "/assets/:splat"
+  status = 200
+
+[[redirects]]
+  from = "/clan/apps/*"
+  to = "/apps/:splat"
+  status = 301
+
+# Any other address that doesn't exist gets that look's "page not found".
+[[redirects]]
+  from = "/clan/*"
+  to = "/clan/404.html"
+  status = 404
