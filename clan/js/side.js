@@ -47,7 +47,8 @@ async function online(site) {
   if (!site?.discordServerId) return "";
   const id = encodeURIComponent(site.discordServerId);
   try {
-    const response = await fetch(`https://discord.com/api/guilds/${id}/widget.json`, { signal: AbortSignal.timeout(6000) });
+    // Never from the browser's cache: Discord's own widget may have left a copy there that this page isn't allowed to read.
+    const response = await fetch(`https://discord.com/api/v10/guilds/${id}/widget.json`, { cache: "no-store", signal: AbortSignal.timeout(6000) });
     if (!response.ok) throw new Error();
     const { presence_count: count, members = [], instant_invite: invite } = await response.json();
     const names = members.slice(0, 8).map(member =>
