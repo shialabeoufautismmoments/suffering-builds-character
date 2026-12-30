@@ -149,7 +149,7 @@ async function boot() {
 }
 
 function renderLogin(error = '') {
-  app.innerHTML = `<div class="login">
+  app.innerHTML = `<main class="login">
     <form class="login-card" onsubmit="login(event)">
       <h1><span class="dot"></span>CoachSBC Client</h1>
       <p>Enter the unique client code your coach gave you. This app only loads your own program, homework, match logs, and KovaaK's stats.</p>
@@ -157,7 +157,7 @@ function renderLogin(error = '') {
       ${error ? `<p class="bad">${E(error)}</p>` : ''}
       <button class="btn btn-primary" id="login-btn">Unlock my program</button>
     </form>
-  </div>`;
+  </main>`;
 }
 
 async function login(event) {
@@ -173,6 +173,7 @@ async function login(event) {
     State.since = computeSinceLastVisit();
     markSeen();
     renderShell();
+    window.scrollTo(0, 0);
   } catch (e) {
     renderLogin(e.message || 'Could not unlock this client.');
   }
@@ -183,6 +184,7 @@ function nav(view) {
   if (view !== 'kovaaks') State.editStat = null;
   State.view = view;
   renderShell();
+  window.scrollTo(0, 0);
 }
 function client() { return State.data && State.data.client || {}; }
 function matches() { return State.data && State.data.matches || []; }
@@ -228,7 +230,7 @@ function renderShell() {
   const pending = loadQueue().length;
   const tabs = [['today', 'Today'], ['dashboard', 'Overview'], ...(teamWorkspace() ? [['team', 'My Team']] : []), ['matches', 'Matches'], ['map-winrate', 'Map Winrate'], ['kovaaks', "KovaaK's"], ['homework', 'Homework'], ['sessions', 'Sessions'], ['feedback', `Feedback${pendingFeedback().length ? ` (${pendingFeedback().length})` : ''}`], ['notes', 'My Notes'], ['plans', 'Plan'], ['playlists', 'Playlists'], ['vods', `Reviews${unreadVods().length ? ` (${unreadVods().length})` : ''}`], ...(referralProgram().code ? [['referrals', 'Referrals']] : [])];
   app.innerHTML = `<div class="shell">
-    <div class="topbar">
+    <header class="topbar">
       <div class="brand"><span class="dot"></span>CoachSBC Client</div>
       <div class="tabs">${tabs.map(([id, label]) => `<button class="tab ${State.view === id ? 'on' : ''}" onclick="nav('${id}')">${label}</button>`).join('')}</div>
       <div class="spacer"></div>
@@ -238,7 +240,7 @@ function renderShell() {
       </button>
       <button class="btn btn-sm" onclick="syncPull()">Refresh</button>
       <button class="btn btn-sm" onclick="logout()">Lock</button>
-    </div>
+    </header>
     <main class="main">${avatarPanelHtml()}${bannerHtml()}${renderView()}</main>
   </div>`;
   checkReminders();
@@ -398,9 +400,20 @@ function computeStreak() {
 function buildShareCanvas() {
   const c = client();
   const { streak } = computeStreak();
+  const topPr = Object.entries(c.prs || {}).sort((a, b) => (b[1].lastDate || '').localeCompare(a[1].lastDate || ''))[0];
   const canvas = document.createElement('canvas');
   canvas.width = 800; canvas.height = 420;
-  const ctx = canvas.getContext('2d');
+  const draw = document.documentElement.dataset.look === 'clan' ? drawClanShare : drawShare;
+  draw(canvas.getContext('2d'), {
+    name: c.name || 'Client',
+    streak: String(streak),
+    label: `${streak === 1 ? 'day' : 'days'} practice streak`,
+    pr: topPr && `Latest PR: ${topPr[0]} - ${topPr[1].pr}`
+  });
+  return canvas;
+}
+
+function drawShare(ctx, { name, streak, label, pr }) {
   const grad = ctx.createLinearGradient(0, 0, 800, 420);
   grad.addColorStop(0, '#11161d');
   grad.addColorStop(1, '#0d1117');
@@ -412,20 +425,45 @@ function buildShareCanvas() {
   ctx.fillText('CoachSBC', 66, 64);
   ctx.fillStyle = '#e8833a';
   ctx.font = '800 140px Segoe UI, sans-serif';
-  ctx.fillText(String(streak), 48, 250);
+  ctx.fillText(streak, 48, 250);
   ctx.fillStyle = '#e6edf3';
   ctx.font = '600 28px Segoe UI, sans-serif';
-  ctx.fillText(`${streak === 1 ? 'day' : 'days'} practice streak`, 48, 290);
+  ctx.fillText(label, 48, 290);
   ctx.fillStyle = '#9aa6b2';
   ctx.font = '500 20px Segoe UI, sans-serif';
-  ctx.fillText(c.name || 'Client', 48, 330);
-  const topPr = Object.entries(c.prs || {}).sort((a, b) => (b[1].lastDate || '').localeCompare(a[1].lastDate || ''))[0];
-  if (topPr) {
+  ctx.fillText(name, 48, 330);
+  if (pr) {
     ctx.fillStyle = '#3fb950';
     ctx.font = '600 18px Segoe UI, sans-serif';
-    ctx.fillText(`Latest PR: ${topPr[0]} - ${topPr[1].pr}`, 48, 365);
+    ctx.fillText(pr, 48, 365);
   }
-  return canvas;
+}
+
+// The same picture in the Clan Page look.
+function drawClanShare(ctx, { name, streak, label, pr }) {
+  const grad = ctx.createLinearGradient(0, 0, 800, 420);
+  grad.addColorStop(0, '#33465a');
+  grad.addColorStop(1, '#18212c');
+  ctx.fillStyle = grad; ctx.fillRect(0, 0, 800, 420);
+  ctx.fillStyle = '#ff7a2a';
+  ctx.fillRect(48, 50, 16, 16);
+  ctx.fillStyle = '#fff';
+  ctx.font = '700 24px Silkscreen, monospace';
+  ctx.fillText('CoachSBC', 76, 66);
+  ctx.fillStyle = '#ff7a2a';
+  ctx.font = '700 160px Silkscreen, monospace';
+  ctx.fillText(streak, 40, 240);
+  ctx.fillStyle = '#fff';
+  ctx.font = '400 32px Silkscreen, monospace';
+  ctx.fillText(label, 48, 292);
+  ctx.fillStyle = '#ffb27d';
+  ctx.font = '20px Verdana, sans-serif';
+  ctx.fillText(name, 48, 334);
+  if (pr) {
+    ctx.fillStyle = '#3ddc6b';
+    ctx.font = '18px Verdana, sans-serif';
+    ctx.fillText(pr, 48, 368);
+  }
 }
 
 async function shareStreak() {

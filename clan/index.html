@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script src="../js/look.js" data-look="clan"></script>
+  <meta name="robots" content="noindex" />
+  <title>HONE | Competitive gaming coaching</title>
+  <meta name="description" content="HONE your skills. Suffering Builds Character." />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Suffering Builds Character" />
+  <meta property="og:title" content="HONE | Competitive gaming coaching" />
+  <meta property="og:description" content="HONE your skills. Suffering Builds Character." />
+  <meta property="og:image" content="https://sbchone.com/assets/pixel/share.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="HONE | Competitive gaming coaching" />
+  <meta name="twitter:description" content="HONE your skills. Suffering Builds Character." />
+  <meta name="twitter:image" content="https://sbchone.com/assets/pixel/share.png" />
+  <meta name="theme-color" content="#18212c" />
+  <link rel="icon" type="image/png" href="../assets/pixel/favicon.png" />
+  <link rel="preload" href="../assets/fonts/silkscreen-400.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body data-page="home">
+<a class="skip" href="#main">Skip to the page</a>
+<div class="site">
+  <nav class="strip" aria-label="Look">Look <a class="look" href="../index.html?look=standard" title="Switch to the standard look"><span>Standard</span><span class="on">Clan Page</span></a></nav>
+  <header class="top top-home" data-art="banner">
+    <div class="top-row">
+      <a class="lockup" href="index.html">
+        <img src="../assets/pixel/logo.png" alt="" width="84" height="84" />
+        <span><span class="lockup-name" data-site-name>Hone</span><span class="lockup-line">Suffering builds character</span></span>
+      </a>
+      <div class="top-pitch">
+        <h1 data-page-heading>Hone your skills.</h1>
+        <p class="intro" data-page-intro>Coaching for Overwatch, Deadlock, Valorant and Apex Legends, one-on-one or for your whole team.</p>
+        <p class="top-book"><a class="hero-button" href="#coaching-intake">Book a session</a> <span id="home-from"></span></p>
+      </div>
+    </div>
+    <div class="booths" id="booths">
+      <a class="booth" href="player.html?id=psev">
+        <img class="room" src="../assets/pixel/booth-psev.png" alt="" width="280" height="256" />
+        <span class="booth-name"><span class="led" data-coach="psev"></span>psev</span>
+        <span class="booth-role">Mechanics Coach<br />All games</span>
+        <span class="sr-only" data-coach-availability="psev">Ask about availability</span>
+      </a>
+      <a class="booth" href="player.html?id=ash">
+        <img class="room" src="../assets/pixel/booth-ash.png" alt="" width="280" height="256" />
+        <span class="booth-name"><span class="led" data-coach="ash"></span>Ash</span>
+        <span class="booth-role">Macro Coach<br />Overwatch</span>
+        <span class="sr-only" data-coach-availability="ash">Ask about availability</span>
+      </a>
+      <a class="booth" href="player.html?id=effort">
+        <img class="room" src="../assets/pixel/booth-effort.png" alt="" width="280" height="256" />
+        <span class="booth-name"><span class="led" data-coach="effort"></span>Eff0rt</span>
+        <span class="booth-role">Coach<br />Deadlock, Overwatch</span>
+        <span class="sr-only" data-coach-availability="effort">Ask about availability</span>
+      </a>
+      <a class="booth" href="player.html?id=santana">
+        <img class="room" src="../assets/pixel/booth-santana.png" alt="" width="280" height="256" />
+        <span class="booth-name"><span class="led" data-coach="santana"></span>Santana</span>
+        <span class="booth-role">Tank Coach<br />Overwatch</span>
+        <span class="sr-only" data-coach-availability="santana">Ask about availability</span>
+      </a>
+    </div>
+  </header>
+  <div class="bar">
+    <nav class="site-nav" id="site-nav" aria-label="Main"></nav>
+    <button class="search-toggle" id="search-toggle" type="button" aria-label="Search the site" aria-expanded="false" aria-controls="search-panel"><img class="icon" src="../assets/pixel/i-search.png" alt="" width="32" height="32" /></button>
+    <div class="search-panel" id="search-panel" hidden>
+      <input type="search" id="search-input" class="search-input" aria-label="Search" placeholder="Coaching, wiki, results, news" autocomplete="off" />
+      <div class="search-results" id="search-results" aria-live="polite"></div>
+    </div>
+  </div>
+
+  <main id="main">
+    <div class="cols cols-home">
+      <div class="middle">
+        <section class="box">
+          <h2 class="box-title">Sessions you can book now</h2>
+          <div id="home-sessions"></div>
+        </section>
+
+        <section class="box" id="games">
+          <h2 class="box-title">Choose your game</h2>
+          <div class="game-grid">
+            <a class="game-card" data-art="overwatch" href="overwatch-coaching.html">
+              <img class="room" src="../assets/pixel/room-overwatch.png" alt="" width="140" height="128" />
+              <h3>Overwatch</h3>
+              <span>Aim, positioning and fight timing</span>
+              <span class="opening" data-availability="Overwatch">Ask about availability</span>
+            </a>
+            <a class="game-card" data-art="deadlock" href="deadlock-coaching.html">
+              <img class="room" src="../assets/pixel/room-deadlock.png" alt="" width="140" height="128" />
+              <h3>Deadlock</h3>
+              <span>Lane control, item choices and rotations</span>
+              <span class="opening" data-availability="Deadlock">Ask about availability</span>
+            </a>
+            <a class="game-card" data-art="valorant" href="valorant-coaching.html">
+              <img class="room" src="../assets/pixel/room-valorant.png" alt="" width="140" height="128" />
+              <h3>Valorant</h3>
+              <span>Crosshair placement and burst control</span>
+              <span class="opening" data-availability="Valorant">Ask about availability</span>
+            </a>
+            <a class="game-card" data-art="apex" href="apex-legends-coaching.html">
+              <img class="room" src="../assets/pixel/room-apex.png" alt="" width="140" height="128" />
+              <h3>Apex Legends</h3>
+              <span>Tracking and recoil control</span>
+              <span class="opening" data-availability="Apex Legends">Ask about availability</span>
+            </a>
+          </div>
+        </section>
+
+        <section class="box">
+          <h2 class="box-title">Results</h2>
+          <div id="home-results"></div>
+        </section>
+
+        <section class="box">
+          <h2 class="box-title">News</h2>
+          <div class="box-body" id="home-news"></div>
+        </section>
+
+        <section class="box">
+          <h2 class="box-title">VOD reviews</h2>
+          <div class="box-body" id="home-vods"></div>
+        </section>
+      </div>
+
+      <aside class="side" id="side" data-blocks="staff clients wiki online all-links" aria-label="More from Hone"></aside>
+
+      <div class="right">
+        <section class="box">
+          <h2 class="box-title">Poll</h2>
+          <form class="box-body poll" id="home-poll">
+            <fieldset>
+              <legend>You lost the fight. Whose fault was it?</legend>
+              <label><input type="radio" name="fault" value="aim" checked />Mine. I had the shot and missed it.</label>
+              <label><input type="radio" name="fault" value="place" />Mine. I shouldn’t have been there.</label>
+              <label><input type="radio" name="fault" value="both" />Mine, both of those.</label>
+              <label><input type="radio" name="fault" value="tank" />My tank’s.</label>
+            </fieldset>
+            <button class="hero-button" type="submit">Vote</button>
+            <div class="answers" aria-live="polite">
+              <div data-answer="aim" hidden><p><strong>That’s mechanics.</strong> psev coaches it in any game.</p><a class="hero-button" href="index.html?focus=mechanics&amp;service=individual#coaching-intake">Book mechanics</a></div>
+              <div data-answer="place" hidden><p><strong>That’s gamesense.</strong> Pick your game and we’ll find you a coach for it.</p><a class="hero-button" href="index.html?focus=gamesense&amp;service=individual#coaching-intake">Book gamesense</a></div>
+              <div data-answer="both" hidden><p><strong>Honest.</strong> In Overwatch, the duo gives you a coach for each.</p><a class="hero-button" href="index.html?game=Overwatch&amp;focus=both&amp;service=duo#coaching-intake">Book the duo</a></div>
+              <div data-answer="tank" hidden><p><strong>Sure it was.</strong> Santana can teach you to play tank, and then it won’t be.</p><a class="hero-button" href="index.html?game=Overwatch&amp;focus=gamesense&amp;service=individual&amp;package=guide:owtank&amp;coach=santana#coaching-intake">Book tank</a></div>
+            </div>
+          </form>
+        </section>
+        <section class="box">
+          <h2 class="box-title">Teams</h2>
+          <div class="box-body">
+            <div id="home-teams"></div>
+            <a class="hero-button" href="team-coaching.html">See team plans</a>
+          </div>
+        </section>
+        <section class="box">
+          <h2 class="box-title">Shoutbox</h2>
+          <ul class="rows shouts" id="home-shouts"></ul>
+          <p class="box-body more"><a href="coaching.html#testimonials">Read them in full</a></p>
+        </section>
+        <section class="box">
+          <h2 class="box-title">Rules</h2>
+          <div class="box-body">
+            <p>Cancel 24 hours ahead for a full refund or a free move.</p>
+            <p>Later than that, or if you don’t show up, there’s no refund. <a href="refund-policy.html">The full rules</a></p>
+          </div>
+        </section>
+        <section class="box">
+          <h2 class="box-title">Link to us</h2>
+          <div class="box-body link-us">
+            <img class="px" src="../assets/pixel/hone-88x31.png" alt="Hone, get better" width="88" height="31" />
+            <label for="link-code">Stick this on your page.</label>
+            <input id="link-code" type="text" readonly />
+            <button class="hero-button hero-button-secondary" id="link-copy" type="button">Copy</button>
+          </div>
+        </section>
+      </div>
+
+      <section class="box coaching-intake-section" id="coaching-intake" aria-labelledby="booking-heading">
+        <div class="box-title coaching-intake-heading">
+          <h2 id="booking-heading">Book a session</h2>
+          <p class="coaching-intake-step"><span id="coaching-step-number">1 / 2</span> <span id="coaching-step-label">Your session</span></p>
+        </div>
+        <div class="box-body">
+          <p>Pick your coaching and how many sessions you want, pay online, then set a time with your coach. If a session has no listed price, send a request and we’ll reply on Discord <span data-response-time>within 2 business days</span>.</p>
+            <p class="coaching-booking-return" id="coaching-booking-return" tabindex="-1" role="status" hidden></p>
+            <form class="coaching-intake-form" id="coaching-intake-form" novalidate>
+              <div class="coaching-intake-progress" aria-hidden="true"><span id="coaching-intake-progress-bar"></span></div>
+              <div class="coaching-referral-banner" id="coaching-referral-banner" hidden></div>
+              <fieldset class="coaching-intake-panel" data-coaching-step="0">
+                <legend>Your session</legend>
+                <div class="coaching-intake-grid">
+                  <div>
+                    <label for="coaching-game"><span>Game</span></label>
+                    <select id="coaching-game" name="game" aria-describedby="error-game application-opening" required>
+                      <option value="">Select a game</option>
+                      <option value="Overwatch">Overwatch</option>
+                      <option value="Deadlock">Deadlock</option>
+                      <option value="Valorant">Valorant</option>
+                      <option value="Apex Legends">Apex Legends</option>
+                      <option value="Aim training">Aim training</option>
+                      <option value="Other">Other game</option>
+                    </select>
+                    <small class="opening" id="application-opening" hidden></small>
+                    <small class="field-error" id="error-game"></small>
+                  </div>
+                  <label>
+                    <span>Coaching focus</span>
+                    <select name="coachingFocus" id="coaching-focus" aria-describedby="error-coachingFocus" required>
+                      <option value="">Choose a focus</option>
+                      <option value="Mechanics">Mechanics</option>
+                      <option value="Gamesense">Gamesense</option>
+                      <option value="Both">Mechanics and gamesense</option>
+                    </select>
+                    <small class="field-error" id="error-coachingFocus"></small>
+                  </label>
+                  <label id="coaching-other-field" hidden>
+                    <span>Game name</span>
+                    <input id="coaching-other" type="text" name="otherGame" maxlength="80" pattern=".*\S.*" aria-describedby="error-otherGame" required disabled />
+                    <small class="field-error" id="error-otherGame"></small>
+                  </label>
+                  <label id="coaching-coach-field" hidden>
+                    <span>Preferred coach (optional)</span>
+                    <select id="coaching-coach" name="preferredCoachId" disabled>
+                      <option value="">Help me choose</option>
+                    </select>
+                  </label>
+                  <label class="coaching-format">
+                    <span>Coaching format</span>
+                    <select name="service" id="coaching-intake-service" aria-describedby="error-service" required>
+                      <option value="">Choose a format</option>
+                      <option value="Not sure">Help me choose</option>
+                      <option value="Individual coaching">Individual coaching</option>
+                      <option value="Coaching duo">Overwatch duo (both skills)</option>
+                      <option value="Monthly development plan">Monthly development plan</option>
+                      <option value="Team coaching">Team coaching</option>
+                    </select>
+                    <small class="field-error" id="error-service"></small>
+                  </label>
+                  <div class="coaching-intake-wide" id="package-field" hidden>
+                    <label for="package-picker"><span id="package-label">Coaching package</span></label>
+                    <select name="packageId" id="package-picker" required disabled aria-describedby="package-price error-packageId"></select>
+                    <div id="package-price" aria-live="polite"></div>
+                    <small class="field-error" id="error-packageId"></small>
+                  </div>
+                  <div class="coaching-intake-wide" id="session-count-field" hidden>
+                    <label for="coaching-session-count"><span>Number of sessions</span></label>
+                    <input id="coaching-session-count" type="number" name="sessionCount" min="1" max="52" step="1" value="1" inputmode="numeric" aria-describedby="session-count-total error-sessionCount" required disabled />
+                    <div id="session-count-total" aria-live="polite"></div>
+                    <small class="field-error" id="error-sessionCount"></small>
+                  </div>
+                </div>
+                <div class="coaching-intake-submit coaching-intake-submit-end"><button class="hero-button" id="coaching-intake-next" type="button">Continue</button></div>
+              </fieldset>
+              <fieldset class="coaching-intake-panel" data-coaching-step="1">
+                <legend>Your details</legend>
+                <p id="coaching-summary"></p>
+                <div class="coaching-intake-grid">
+                  <label>
+                    <span>Name</span>
+                    <input id="coaching-name" type="text" name="name" maxlength="80" autocomplete="name" aria-describedby="error-name" required />
+                    <small class="field-error" id="error-name"></small>
+                  </label>
+                  <label>
+                    <span>Discord username</span>
+                    <input id="coaching-discord" type="text" name="discord" maxlength="80" autocomplete="off" placeholder="username or @username" aria-describedby="error-discord" required />
+                    <small class="field-error" id="error-discord"></small>
+                  </label>
+                  <div>
+                    <label for="coaching-rank"><span>Current rank</span></label>
+                    <input id="coaching-rank" type="text" name="rank" maxlength="80" placeholder="Rank or unranked" aria-describedby="error-rank" required />
+                    <select id="coaching-rank-picker" name="rank" aria-describedby="error-rank" hidden disabled required>
+                      <option value="">Select a rank</option>
+                    </select>
+                    <small class="field-error" id="error-rank"></small>
+                  </div>
+                  <div>
+                    <label for="coaching-role"><span id="coaching-role-label">Role / heroes</span></label>
+                    <input id="coaching-role" type="text" name="role" maxlength="120" placeholder="Role, character or N/A" aria-describedby="error-role" required />
+                    <select id="coaching-hero-picker" name="role" aria-describedby="error-role" hidden disabled required>
+                      <option value="">Select a hero</option>
+                    </select>
+                    <div id="coaching-hero-picks" aria-live="polite"></div>
+                    <small class="field-error" id="error-role"></small>
+                  </div>
+                  <label class="coaching-intake-wide">
+                    <span>What do you want to improve? <small id="coaching-goals-optional">optional</small></span>
+                    <textarea id="coaching-goals" name="goals" maxlength="1800" rows="6" placeholder="Describe your biggest struggle, what you have already tried, and what success would look like." aria-describedby="error-goals"></textarea>
+                    <small class="field-error" id="error-goals"></small>
+                  </label>
+                  <label class="coaching-intake-wide">
+                    <span>Availability and time zone <small>optional</small></span>
+                    <input id="coaching-availability" type="text" name="availability" maxlength="200" placeholder="e.g. Weeknights after 7 PM CST" aria-describedby="error-availability" />
+                    <small class="field-error" id="error-availability"></small>
+                  </label>
+                  <label class="coaching-intake-wide">
+                    <span>VOD or replay link <small>optional</small></span>
+                    <input id="coaching-vodUrl" type="url" name="vodUrl" maxlength="500" placeholder="https://..." aria-describedby="error-vodUrl" />
+                    <small class="field-error" id="error-vodUrl"></small>
+                  </label>
+                  <label class="coaching-consent coaching-intake-wide">
+                    <input id="coaching-consent" type="checkbox" name="consent" aria-describedby="error-consent" required />
+                    <span>I agree to the <a href="privacy.html" target="_blank">Privacy Policy</a> and <a href="terms.html" target="_blank">Terms</a>, and I have read the <a href="refund-policy.html" target="_blank">Cancellation &amp; Refund Policy</a>.</span>
+                    <small class="field-error" id="error-consent"></small>
+                  </label>
+                </div>
+                <p class="coaching-payment-note" id="coaching-payment-note" hidden></p>
+                <div class="coaching-intake-submit">
+                  <button class="hero-button hero-button-secondary" id="coaching-intake-back" type="button">Back</button>
+                  <button class="hero-button" id="coaching-intake-submit" type="submit">Send request</button>
+                </div>
+              </fieldset>
+              <div class="coaching-intake-trap" aria-hidden="true">
+                <label>Website<input type="text" name="website" tabindex="-1" autocomplete="off" /></label>
+              </div>
+              <p class="coaching-intake-status" id="coaching-intake-status" tabindex="-1" aria-live="polite"></p>
+            </form>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <nav class="foot-map" id="footer-map" aria-label="All pages"></nav>
+    <div class="foot-row">
+      <p><span data-site-name>Hone</span>, since August 11, 2023. Best viewed at 1024 x 768 and 240 Hz. <span id="footer-note"></span></p>
+      <p class="foot-links"><span id="footer-extra"></span> <a href="privacy.html">Privacy</a> <a href="terms.html">Terms</a> <a href="refund-policy.html">Cancellation and refunds</a> <a href="/admin/" id="owner-login">Owner login</a></p>
+    </div>
+  </footer>
+</div>
+
+  <script src="https://identity.netlify.com/v1/netlify-identity-widget.js"></script>
+  <script src="../js/auth.js"></script>
+  <script src="js/site.js"></script>
+  <script type="module" src="js/coaching-pages.js"></script>
+  <script src="../apps/shared/deadlock-catalog.js"></script>
+  <script src="../apps/shared/valorant-catalog.js"></script>
+  <script src="../apps/shared/apex-catalog.js"></script>
+  <script type="module" src="js/home.js"></script>
+  <script type="module" src="js/side.js"></script>
+</body>
+</html>
